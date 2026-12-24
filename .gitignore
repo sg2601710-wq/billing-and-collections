@@ -1,0 +1,34 @@
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Backend (Maven)
+target/
+
+# Frontend (Angular)
+node_modules/
+dist/
+.angular/
+coverage/
+
+# Bases de datos locales
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+
+# Credenciales
+.env
+.env.*
+!.env.example
+
+# Temporales
+*.log
+*.tmp
+.~lock.*#
+~$*
+.DS_Store
+Thumbs.db
