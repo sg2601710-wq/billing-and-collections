@@ -1,6 +1,6 @@
 # Sistema de Facturación · Requerimientos funcionales
 
-**Estado:** borrador para revisión. La entrevista definió 32 requerimientos. Las referencias RN remiten a las [reglas de negocio](reglas-de-negocio.md). Las decisiones pendientes y las diferencias respecto de esas reglas se detallan al final.
+**Estado:** borrador para revisión. La entrevista inicial definió 32 requerimientos. RF-033 y RF-034 se agregaron después. RF-034 tiene detalles por definir. Las referencias RN remiten a las [reglas de negocio](reglas-de-negocio.md). Las decisiones pendientes y las diferencias respecto de esas reglas se detallan al final.
 
 ## Actores y alcance
 
@@ -260,6 +260,25 @@ Se pueden fijar nuevo honorario y tipo desde el período elegido, modificar dire
 
 **Reglas:** RN-003 a RN-004, RN-038, RN-041, RN-070 a RN-072 y RN-080 a RN-088.
 
+## Requerimientos agregados después de la entrevista inicial
+
+### RF-033 · Exportar comprobantes a Excel
+
+La persona usuaria puede generar un archivo de Excel con las facturas y los recibos completos cuya fecha de emisión esté entre una fecha desde y una fecha hasta, ambas incluidas. Si hay comprobantes incompletos en esas fechas, se informa cuántos quedan afuera antes de generar el archivo.
+
+- Hay una fila por comprobante, ordenadas por fecha de emisión, con tipo, número, fecha de emisión, período, nombre de la empresa, CUIT, descripción, neto, IVA, total, total cobrado, retenciones, diferencia aceptada, saldo pendiente y estado (pendiente, vencido o pagado). El total cobrado no incluye las retenciones ni la diferencia aceptada.
+- En los recibos, neto e IVA quedan vacíos. En los trabajos eventuales, el período queda vacío.
+- Al final se agrega una fila con la suma de los importes.
+- Los datos de cobro corresponden al día en que se genera el archivo.
+
+**Reglas:** RN-012, RN-017, RN-052, RN-064, RN-099, RN-102 y RN-155 a RN-158.
+
+### RF-034 · Generar reportes y estadísticas de empresas
+
+La persona usuaria puede generar reportes y estadísticas de las empresas.
+
+**Reglas:** sin regla de negocio asociada por el momento.
+
 ## Pendientes de validación y cobertura
 
 | Estado | Tema | Decisión pendiente |
@@ -267,6 +286,7 @@ Se pueden fijar nuevo honorario y tipo desde el período elegido, modificar dire
 | Pendiente por decisión expresa | RF-023 · Excedente de retención | Validar si puede usarse en otro comprobante. Hasta entonces ningún criterio exige convertirlo en anticipo. Corregir una asignación equivocada sí está confirmado. |
 | Cobertura parcial | RF-019 · RN-058 | La regla distingue el anticipo aún disponible del ya aplicado a otra factura. Se confirmó restituir la deuda una sola vez. Falta ratificar si la restitución del anticipo ya aplicado exige intervención manual. |
 | Flujo sin validación funcional específica | RF-016 · RN-170 a RN-173 | Se confirmó eliminar transferencias y excluir las canceladas del bloqueo de duplicados. Falta validar el flujo específico para marcar una reversión bancaria como cancelación y conservar esa condición. |
+| Detalles por definir | RF-034 · Reportes y estadísticas | Definir qué indicadores se muestran (por ejemplo, facturado por mes, cobrado, deuda o demora promedio de pago), para qué período, y si se ven en pantalla, se descargan o ambas cosas. |
 
 **Reglas sin correspondencia temática:** ninguna de las RN-001 a RN-179. La referencia a una regla no implica ratificación de todo su texto. El aviso de días de atraso (RN-065), el plazo de 20 días para cheques (RN-033), la excepción al aviso por corregir un ajuste (RN-043) y la espera de una orden (RN-105 a RN-107) provienen de la especificación de reglas.
 
