@@ -32,7 +32,7 @@ The repository contains requirements, design materials, and application source c
   - `descripción de necesidades.docx`: original statement of needs and context for the specification.
   - Excel workbooks: reference material for existing accounting workflows. Only billing-related information is in scope; expense-management sections are not part of this application unless explicitly requested.
 - `docs/arquitectura/`: architecture and decision records. Read `arquitectura.md` before creating or changing backend code.
-  - `arquitectura.md`: modules, allowed dependencies, folder structure, and pending definitions.
+  - `arquitectura.md`: layers, allowed dependencies, folder structure, and pending definitions.
   - `decisiones/`: one record per decision, with its status, alternatives, and consequences.
 - `docs/diagramas/`: class diagrams and their PDF exports.
 - `backend/`: Spring Boot application.

@@ -8,7 +8,7 @@ Se quiere poder cambiar la persistencia sin modificar las reglas de negocio.
 
 ## Decisión
 
-Las clases de dominio son Java puro. Cada módulo tiene un adaptador de persistencia con sus propias entidades JPA y la conversión entre ambas representaciones.
+Las clases de dominio son Java puro. Hay un adaptador de persistencia separado, con sus propias entidades JPA y la conversión entre ambas representaciones.
 
 - Hay un puerto de repositorio por agregado, no un servicio de persistencia general.
 - Los puertos reciben y devuelven objetos de dominio. Las entidades JPA no salen del adaptador.
@@ -17,7 +17,7 @@ Las clases de dominio son Java puro. Cada módulo tiene un adaptador de persiste
 ## Alternativas
 
 - **Anotaciones JPA en el dominio:** requiere menos código, pero ata las reglas a JPA.
-- **Un servicio de persistencia único:** acopla todos los módulos a una misma pieza.
+- **Un servicio de persistencia único:** concentra el guardado de todos los agregados en una misma pieza.
 
 ## Consecuencias
 

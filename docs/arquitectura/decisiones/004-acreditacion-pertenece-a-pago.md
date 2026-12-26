@@ -8,7 +8,7 @@ El diagrama de clases asocia `Acreditacion` tanto con `Pago` como con `Comproban
 
 ## Decisión
 
-`Pago` contiene sus acreditaciones y es el único que las crea, modifica o elimina. Cada una referencia al comprobante por su identificador.
+`Pago` contiene sus acreditaciones y es el único que las crea, modifica o elimina. Cada una referencia directamente al comprobante.
 
 - `Pago` garantiza que lo aplicado más lo descartado no supere lo recibido.
 - El saldo del comprobante se calcula con su total, las acreditaciones, las retenciones y la diferencia aceptada. No se guarda por separado.

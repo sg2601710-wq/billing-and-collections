@@ -8,14 +8,14 @@ Las reglas de dinero, saldos y fechas deben poder probarse de forma aislada (RNF
 
 ## Decisión
 
-Cada módulo se divide en `dominio`, `puertos`, `aplicacion` y `adaptadores`. Los puertos y los adaptadores se separan en `in` (entrada al módulo) y `out` (salida hacia lo externo).
+El backend se divide en `dominio`, `puertos`, `aplicacion` y `adaptadores`. Los puertos y los adaptadores se separan en `in` (entrada a la aplicación) y `out` (salida hacia lo externo).
 
 - **Salida:** cada dependencia externa tiene una interfaz en `puertos/out`. Incluye repositorios, correo, archivos PDF, copias de seguridad y cifrado de la clave.
 - **Entrada:** cada caso de uso tiene una interfaz en `puertos/in`, implementada por una clase de `aplicacion`. Los controladores dependen de la interfaz.
 
 ## Alternativas
 
-- **Sin interfaces de entrada:** el controlador llamaría directamente a la clase del caso de uso. Requiere menos archivos, pero deja implícito lo que ofrece el módulo.
+- **Sin interfaces de entrada:** el controlador llamaría directamente a la clase del caso de uso. Requiere menos archivos, pero deja implícito lo que ofrece la aplicación.
 - **Puertos dentro de `aplicacion`:** es equivalente. Se prefirió un directorio propio para que los puertos se vean a primer nivel.
 - **Capas tradicionales:** menos archivos, pero las reglas suelen quedar atadas a la base de datos.
 
