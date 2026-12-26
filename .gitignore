@@ -32,3 +32,11 @@ coverage/
 ~$*
 .DS_Store
 Thumbs.db
+
+# draw.io (solo se versiona el PDF exportado)
+*.drawio
+*.drawio.bkp
+*.drawio.dtmp
+
+# Herramientas de IA
+graphify-out/
