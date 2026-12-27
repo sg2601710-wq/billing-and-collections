@@ -34,9 +34,17 @@ class ComprobanteRepositoryJpa implements ComprobanteRepository {
 
 	@Override
 	public Map<Long, Comprobante> listar(Long servicioId) {
+		return aDominio(comprobantes.findByServicioIdOrderByFechaEmision(servicioId));
+	}
+
+	@Override
+	public Map<Long, Comprobante> listarPorNumero(String nro) {
+		return aDominio(comprobantes.findByNro(nro));
+	}
+
+	private static Map<Long, Comprobante> aDominio(List<ComprobanteEntity> entidades) {
 		Map<Long, Comprobante> porId = new LinkedHashMap<>();
-		comprobantes.findByServicioIdOrderByFechaEmision(servicioId)
-				.forEach(entidad -> porId.put(entidad.getId(), ComprobanteMapper.aDominio(entidad)));
+		entidades.forEach(entidad -> porId.put(entidad.getId(), ComprobanteMapper.aDominio(entidad)));
 		return porId;
 	}
 

@@ -18,5 +18,8 @@ public interface ComprobanteRepository {
 	/** Comprobantes del servicio por id, ordenados por fecha de emisión. */
 	Map<Long, Comprobante> listar(Long servicioId);
 
+	/** Como mucho una factura y un recibo, que se numeran por separado. */
+	Map<Long, Comprobante> listarPorNumero(String nro);
+
 	void eliminar(Long id);
 }

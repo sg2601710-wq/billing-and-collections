@@ -323,12 +323,33 @@ public class Servicio {
 		if (!pendiente.montoEditable() && !mismoMonto(monto, pendiente.monto())) {
 			throw new ReglaDeNegocioException(cual + " cambió de importe. Actualizá el listado y revisalo.");
 		}
-		Comprobante comprobante = tipo == TipoComprobante.FACTURA ? new Factura() : new Recibo();
+		Comprobante comprobante = Comprobante.nuevo(tipo);
 		comprobante.setPeriodo(mes);
 		comprobante.setFechaEmision(fechaEmision);
 		comprobante.setDescripcion(descripcionPara(tipo, mes));
 		comprobante.cargarMonto(monto);
 		return comprobante;
+	}
+
+	/** Comprobante del trabajo eventual, sin período y con los datos por completar (RF-004). */
+	public Comprobante generarEventual(Empresa empresa, TipoComprobante tipo) {
+		if (!esEventual) {
+			throw new ReglaDeNegocioException(
+					"«" + nombre + "» se factura todos los meses. Generá sus comprobantes desde «Generar comprobantes».");
+		}
+		if (tieneComprobanteEventual()) {
+			throw new ReglaDeNegocioException(
+					"«" + nombre + "» ya tiene su comprobante. Si es otro trabajo, agregalo como otro servicio.");
+		}
+		if (empresa.isEsEventual() && tipo == TipoComprobante.RECIBO) {
+			throw new ReglaDeNegocioException("A las empresas eventuales se les hace factura.");
+		}
+		return Comprobante.nuevo(tipo);
+	}
+
+	/** Cada trabajo eventual lleva un solo comprobante (RN-003). */
+	public boolean tieneComprobanteEventual() {
+		return comprobantes.stream().anyMatch(comprobante -> comprobante.getPeriodo() == null);
 	}
 
 	private static boolean mismoMonto(BigDecimal uno, BigDecimal otro) {

@@ -1,12 +1,18 @@
 package com.facturacion.backend.aplicacion;
 
+import com.facturacion.backend.dominio.Comprobante;
 import com.facturacion.backend.dominio.Empresa;
 import com.facturacion.backend.dominio.ReglaDeNegocioException;
 import com.facturacion.backend.dominio.Servicio;
 import com.facturacion.backend.puertos.in.GestionarEmpresas;
 import com.facturacion.backend.puertos.in.NoEncontradoException;
+import com.facturacion.backend.puertos.out.ComprobanteRepository;
 import com.facturacion.backend.puertos.out.EmpresaRepository;
 import com.facturacion.backend.puertos.out.PagoRepository;
+import com.facturacion.backend.puertos.out.ServicioRepository;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -19,6 +25,8 @@ class EmpresaService implements GestionarEmpresas {
 
 	private final EmpresaRepository empresas;
 	private final PagoRepository pagos;
+	private final ServicioRepository servicios;
+	private final ComprobanteRepository comprobantes;
 
 	@Override
 	public Long registrar(Empresa empresa) {
@@ -27,7 +35,7 @@ class EmpresaService implements GestionarEmpresas {
 	}
 
 	@Override
-	public void modificar(Long id, Empresa empresa) {
+	public List<Comprobante> modificar(Long id, Empresa empresa) {
 		Empresa actual = buscar(id);
 		verificarQueNoSeRepita(id, empresa);
 		for (Servicio servicio : actual.getServicios()) {
@@ -37,6 +45,22 @@ class EmpresaService implements GestionarEmpresas {
 			}
 		}
 		empresas.actualizar(id, empresa);
+		return completarComprobantes(id, empresa.getCuit());
+	}
+
+	private List<Comprobante> completarComprobantes(Long id, String cuit) {
+		List<Comprobante> completados = new ArrayList<>();
+		servicios.listar(id).keySet().forEach(servicioId -> comprobantes.listar(servicioId)
+				.forEach((comprobanteId, comprobante) -> {
+					boolean leFaltaba = comprobante.getCuitEmpresa() == null;
+					if (comprobante.completarCuit(cuit, LocalDate.now())) {
+						completados.add(comprobante);
+					}
+					if (leFaltaba && comprobante.getCuitEmpresa() != null) {
+						comprobantes.actualizar(comprobanteId, comprobante);
+					}
+				}));
+		return completados;
 	}
 
 	@Override

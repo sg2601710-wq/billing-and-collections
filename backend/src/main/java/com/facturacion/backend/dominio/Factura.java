@@ -27,4 +27,20 @@ public class Factura extends Comprobante {
 		montoSinIva = neto;
 		setMontoTotal(neto == null ? null : conIva(neto));
 	}
+
+	/** El total de ARCA reemplaza al calculado (RN-179). */
+	@Override
+	protected void cargarMontos(BigDecimal sinIva, BigDecimal total) {
+		cargarMonto(sinIva);
+		if (total == null) {
+			return;
+		}
+		if (sinIva == null) {
+			throw new ReglaDeNegocioException("Ingresá también el importe sin IVA.");
+		}
+		if (total.compareTo(sinIva) < 0) {
+			throw new ReglaDeNegocioException("El total con IVA no puede ser menor que el importe sin IVA.");
+		}
+		setMontoTotal(total);
+	}
 }

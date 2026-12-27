@@ -1,5 +1,6 @@
 package com.facturacion.backend.adaptadores.in.web;
 
+import com.facturacion.backend.dominio.Comprobante;
 import com.facturacion.backend.puertos.in.GestionarEmpresas;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -39,9 +40,9 @@ class EmpresaController {
 	}
 
 	@PutMapping("/{id}")
-	EmpresaResponse modificar(@PathVariable Long id, @RequestBody EmpresaRequest solicitud) {
-		empresas.modificar(id, solicitud.aDominio());
-		return buscar(id);
+	EmpresaModificadaResponse modificar(@PathVariable Long id, @RequestBody EmpresaRequest solicitud) {
+		List<Comprobante> completados = empresas.modificar(id, solicitud.aDominio());
+		return EmpresaModificadaResponse.de(buscar(id), completados);
 	}
 
 	@DeleteMapping("/{id}")

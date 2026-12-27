@@ -9,7 +9,8 @@ import java.util.List;
 
 /** Las descripciones y las órdenes van de la más reciente a la más antigua. */
 record ServicioResponse(Long id, String nombre, boolean esEventual, List<VigenciaDTO> vigencias,
-		List<Descripcion> descripciones, List<Orden> ordenesDeCompra, List<Ejemplo> ejemplos) {
+		List<Descripcion> descripciones, List<Orden> ordenesDeCompra, List<Ejemplo> ejemplos,
+		boolean tieneComprobanteEventual) {
 
 	/** Descripción completa con que saldría el comprobante de este mes. */
 	record Ejemplo(TipoComprobante tipoComprobante, String descripcion) {
@@ -37,6 +38,7 @@ record ServicioResponse(Long id, String nombre, boolean esEventual, List<Vigenci
 				servicio.isEsEventual() ? List.of()
 						: servicio.tiposDeComprobante().stream()
 								.map(tipo -> new Ejemplo(tipo, servicio.descripcionPara(tipo, YearMonth.now())))
-								.toList());
+								.toList(),
+				servicio.isEsEventual() && servicio.tieneComprobanteEventual());
 	}
 }

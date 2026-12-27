@@ -13,4 +13,9 @@ public class Recibo extends Comprobante {
 	public void cargarMonto(BigDecimal total) {
 		setMontoTotal(total);
 	}
+
+	@Override
+	protected void cargarMontos(BigDecimal sinIva, BigDecimal total) {
+		cargarMonto(total);
+	}
 }
