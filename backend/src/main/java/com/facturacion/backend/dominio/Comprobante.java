@@ -23,6 +23,7 @@ public abstract class Comprobante {
 	private LocalDate fechaInicioPlazo;
 	private String observacion;
 	private boolean constanciaRecibida;
+	private boolean excluidoAvisoDiferencias;
 	private BigDecimal diferenciaAceptada = BigDecimal.ZERO;
 	private List<Retencion> retenciones = new ArrayList<>();
 	private List<ArchivoPDF> archivosPDF = new ArrayList<>();

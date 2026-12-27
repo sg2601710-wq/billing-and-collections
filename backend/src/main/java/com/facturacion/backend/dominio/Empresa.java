@@ -15,6 +15,7 @@ public class Empresa {
 	@NonNull
 	private String nombre;
 	private String cuit;
+	private boolean esEventual;
 	private List<String> emails = new ArrayList<>();
 	private List<Servicio> servicios = new ArrayList<>();
 }

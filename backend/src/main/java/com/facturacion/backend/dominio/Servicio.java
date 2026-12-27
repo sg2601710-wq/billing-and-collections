@@ -1,6 +1,7 @@
 package com.facturacion.backend.dominio;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.Getter;
@@ -17,6 +18,7 @@ public class Servicio {
 	private String nombre;
 	private boolean esEventual;
 	private LocalDate proximoAjuste;
+	private List<YearMonth> periodosSinRecordatorio = new ArrayList<>();
 	private List<VigenciaServicio> vigencias = new ArrayList<>();
 	private List<HistoricoHonorario> historicoHonorarios = new ArrayList<>();
 	private List<OrdenDeCompra> ordenesDeCompra = new ArrayList<>();

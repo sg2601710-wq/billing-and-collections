@@ -12,5 +12,4 @@ public class ArchivoPDF {
 
 	private String nombre;
 	private LocalDateTime fechaCarga;
-	private String ruta;
 }
