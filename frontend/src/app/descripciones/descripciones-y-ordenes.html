@@ -28,6 +28,20 @@
 } @else if (servicio.value().esEventual) {
   <p class="mt-6">Es un trabajo eventual. La descripción se carga en su comprobante.</p>
 } @else {
+  <section class="mt-6" aria-labelledby="titulo-ejemplos">
+    <h2 id="titulo-ejemplos" class="text-xl font-semibold">Así saldría este mes</h2>
+    <dl class="mt-3 grid gap-3 border border-outline-variant bg-surface-lowest px-4 py-3">
+      @for (ejemplo of servicio.value().ejemplos; track ejemplo.tipoComprobante) {
+        <div>
+          <dt class="font-semibold">
+            {{ ejemplo.tipoComprobante === 'FACTURA' ? 'Factura' : 'Recibo' }}
+          </dt>
+          <dd class="wrap-anywhere whitespace-pre-line">{{ ejemplo.descripcion }}</dd>
+        </div>
+      }
+    </dl>
+  </section>
+
   @for (seccion of secciones(); track seccion.tipo) {
     <section class="mt-6" [attr.aria-labelledby]="'titulo-' + seccion.tipo">
       <div class="flex items-end justify-between gap-4">
@@ -107,6 +121,9 @@
     [urlDelServicio]="url()"
     [tipo]="edicion.tipo"
     [registro]="edicion.registro"
+    [propuesta]="
+      edicion.tipo === 'descripciones' && servicio.hasValue() ? servicio.value().nombre : ''
+    "
     (guardado)="
       actualizar(
         edicion.tipo === 'descripciones'

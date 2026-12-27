@@ -28,6 +28,8 @@ export class RegistroDialogo {
   readonly tipo = input.required<Tipo>();
   /** Sin registro, se agrega uno nuevo. */
   readonly registro = input<Registro>();
+  /** Texto que se propone al agregar. */
+  readonly propuesta = input('');
   readonly guardado = output<void>();
   readonly cerrado = output<void>();
 
@@ -40,7 +42,7 @@ export class RegistroDialogo {
   protected readonly error = signal('');
 
   private readonly datos = linkedSignal(() => ({
-    texto: this.registro()?.texto ?? '',
+    texto: this.registro()?.texto ?? this.propuesta(),
     periodoDesde: this.registro()?.periodoDesde ?? '',
     periodoHasta: this.registro()?.periodoHasta ?? '',
   }));

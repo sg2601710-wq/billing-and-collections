@@ -34,7 +34,8 @@ export class DescripcionesYOrdenes {
       {
         tipo: 'descripciones' as const,
         titulo: 'Descripciones habituales',
-        ayuda: 'El texto que llevan los comprobantes del servicio.',
+        ayuda:
+          'Son opcionales. Sin una descripción, se usa el nombre del servicio. El período y la orden de compra se agregan solos.',
         boton: 'Agregar descripción',
         columna: 'Descripción',
         vacio: 'Todavía no hay descripciones.',
