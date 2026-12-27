@@ -28,4 +28,9 @@ public abstract class Comprobante {
 	private List<Retencion> retenciones = new ArrayList<>();
 	private List<ArchivoPDF> archivosPDF = new ArrayList<>();
 	private List<EnvioPDF> enviosPDF = new ArrayList<>();
+
+	public abstract TipoComprobante tipo();
+
+	/** El neto de una factura, que calcula su total con IVA, o el total de un recibo. */
+	public abstract void cargarMonto(BigDecimal monto);
 }

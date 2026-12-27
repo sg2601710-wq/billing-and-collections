@@ -1,5 +1,6 @@
 package com.facturacion.backend.dominio;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
@@ -261,6 +262,77 @@ public class Servicio {
 		resultado.add(nuevo);
 		resultado.sort(Comparator.comparing(desde));
 		return resultado;
+	}
+
+	/** Los de cada mes facturable hasta el mes en curso que todavía no tienen comprobante (RN-074 y RN-075). */
+	public List<ComprobantePendiente> pendientesDeGenerar(LocalDate hoy) {
+		List<ComprobantePendiente> pendientes = new ArrayList<>();
+		for (VigenciaServicio vigencia : vigencias) {
+			TipoComprobante tipo = vigencia.getTipoComprobante();
+			YearMonth primero = vigencia.getPeriodoDesde();
+			if (tipo == null || primero == null) {
+				continue;
+			}
+			for (YearMonth mes = primero; vigencia.incluye(mes) && !mes.isAfter(YearMonth.from(hoy)); mes = mes
+					.plusMonths(1)) {
+				if (!tieneComprobante(tipo, mes)) {
+					pendientes.add(pendiente(tipo, mes, mes.equals(primero), hoy));
+				}
+			}
+		}
+		return pendientes;
+	}
+
+	private boolean tieneComprobante(TipoComprobante tipo, YearMonth mes) {
+		return comprobantes.stream()
+				.anyMatch(comprobante -> comprobante.tipo() == tipo && mes.equals(comprobante.getPeriodo()));
+	}
+
+	private ComprobantePendiente pendiente(TipoComprobante tipo, YearMonth mes, boolean esElPrimero, LocalDate hoy) {
+		Optional<HistoricoHonorario> honorario = honorarioDe(tipo, mes);
+		boolean ajustePendiente = proximoAjuste != null && !mes.isBefore(YearMonth.from(proximoAjuste))
+				&& honorario.filter(vigente -> vigente.mes().isBefore(YearMonth.from(proximoAjuste))).isPresent();
+		return new ComprobantePendiente(tipo, mes, honorario.map(HistoricoHonorario::getMonto).orElse(null),
+				esElPrimero, mes.equals(YearMonth.from(hoy)) ? hoy : mes.atEndOfMonth(),
+				hoy.isAfter(mes.plusMonths(1).atDay(4)), ajustePendiente);
+	}
+
+	/**
+	 * Genera el comprobante de un mes pendiente. Queda sin número ni datos de la empresa, que se conservan recién al
+	 * completarlo. Sin honorario, también queda sin importe.
+	 */
+	public Comprobante generar(TipoComprobante tipo, YearMonth mes, LocalDate fechaEmision, BigDecimal monto,
+			boolean mantenerHonorario, LocalDate hoy) {
+		ComprobantePendiente pendiente = pendientesDeGenerar(hoy).stream()
+				.filter(candidato -> candidato.tipo() == tipo && candidato.periodo().equals(mes)).findFirst()
+				.orElseThrow(() -> new ReglaDeNegocioException(
+						"Uno de los comprobantes elegidos de «" + nombre + "» ya no está pendiente. Actualizá el listado."));
+		String cual = (tipo == TipoComprobante.FACTURA ? "La factura" : "El recibo") + " de " + Fechas.enPalabras(mes)
+				+ " de «" + nombre + "»";
+		if (pendiente.ajustePendiente() && !mantenerHonorario) {
+			throw new ReglaDeNegocioException(
+					cual + " tiene un ajuste pendiente. Cargá el honorario nuevo o elegí mantener el actual.");
+		}
+		if (fechaEmision == null) {
+			throw new ReglaDeNegocioException(cual + " no tiene fecha de emisión. Indicala.");
+		}
+		Fechas.verificarAnio(fechaEmision.getYear());
+		if (monto != null && monto.signum() <= 0) {
+			throw new ReglaDeNegocioException(cual + " tiene que tener un importe mayor que cero.");
+		}
+		if (!pendiente.montoEditable() && !mismoMonto(monto, pendiente.monto())) {
+			throw new ReglaDeNegocioException(cual + " cambió de importe. Actualizá el listado y revisalo.");
+		}
+		Comprobante comprobante = tipo == TipoComprobante.FACTURA ? new Factura() : new Recibo();
+		comprobante.setPeriodo(mes);
+		comprobante.setFechaEmision(fechaEmision);
+		comprobante.setDescripcion(descripcionPara(tipo, mes));
+		comprobante.cargarMonto(monto);
+		return comprobante;
+	}
+
+	private static boolean mismoMonto(BigDecimal uno, BigDecimal otro) {
+		return uno == null || otro == null ? uno == otro : uno.compareTo(otro) == 0;
 	}
 
 	/** Mismo nombre sin distinguir mayúsculas, dentro de una empresa (RF-032). */
