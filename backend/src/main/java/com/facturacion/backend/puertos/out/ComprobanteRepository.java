@@ -1,0 +1,22 @@
+package com.facturacion.backend.puertos.out;
+
+import com.facturacion.backend.dominio.Comprobante;
+import java.util.Map;
+import java.util.Optional;
+
+/** Guarda facturas y recibos con sus retenciones, los datos de sus PDF y sus envíos. */
+public interface ComprobanteRepository {
+
+	/** Guarda un comprobante nuevo del servicio y devuelve el id asignado. */
+	Long guardar(Long servicioId, Comprobante comprobante);
+
+	/** Actualiza el comprobante sin cambiarlo de servicio. */
+	void actualizar(Long id, Comprobante comprobante);
+
+	Optional<Comprobante> buscar(Long id);
+
+	/** Comprobantes del servicio por id, ordenados por fecha de emisión. */
+	Map<Long, Comprobante> listar(Long servicioId);
+
+	void eliminar(Long id);
+}
