@@ -26,8 +26,8 @@ public class VigenciaServicio {
 	}
 
 	private static void verificarAnio(YearMonth periodo) {
-		if (periodo != null && (periodo.getYear() < 2000 || periodo.getYear() > 2099)) {
-			throw new ReglaDeNegocioException("El año de un período no es válido. Escribilo completo, por ejemplo 2026.");
+		if (periodo != null) {
+			Fechas.verificarAnio(periodo.getYear());
 		}
 	}
 }
