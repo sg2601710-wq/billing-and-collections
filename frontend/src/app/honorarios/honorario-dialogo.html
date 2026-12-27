@@ -109,9 +109,11 @@
         />
         <p id="ayuda-valor" class="mt-1 text-on-surface-variant">
           {{
-            formulario.forma().value() === 'importe'
-              ? 'En facturas, sin IVA.'
-              : 'Se calcula sobre el honorario anterior.'
+            formulario.forma().value() === 'porcentaje'
+              ? 'Se calcula sobre el honorario anterior.'
+              : tipo() === 'FACTURA'
+                ? 'Sin IVA.'
+                : 'Es el total del recibo.'
           }}
         </p>
         @if (errorValor) {

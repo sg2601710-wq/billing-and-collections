@@ -14,7 +14,14 @@ import {
 import { FieldTree, form, FormField, FormRoot, required, validate } from '@angular/forms/signals';
 import { fecha, hoy, importe, leerNumero, numero } from '../formato';
 import { mensajeDeError } from '../mensaje-de-error';
-import { CambioDeHonorario, DatosDeHonorario, Honorario, HonorariosApi } from './honorarios-api';
+import {
+  CambioDeHonorario,
+  DatosDeHonorario,
+  delTipo,
+  Honorario,
+  HonorariosApi,
+  TipoComprobante,
+} from './honorarios-api';
 
 /** Carga o corrección en dos pasos: completar los datos y revisar el cambio antes de guardar. */
 @Component({
@@ -28,7 +35,9 @@ export class HonorarioDialogo {
   private readonly dialogo = viewChild.required<ElementRef<HTMLDialogElement>>('dialogo');
   private readonly titulo = viewChild.required<ElementRef<HTMLElement>>('titulo');
 
+  /** Dirección de los honorarios de ese tipo de comprobante. */
   readonly url = input.required<string>();
+  readonly tipo = input.required<TipoComprobante>();
   /** Sin honorario, se carga uno nuevo. */
   readonly honorario = input<Honorario>();
   /** Fecha que se propone para uno nuevo. */
@@ -43,9 +52,9 @@ export class HonorarioDialogo {
   protected readonly cambio = signal<CambioDeHonorario | null>(null);
   protected readonly tituloDelPaso = computed(() => {
     if (this.cambio()) {
-      return 'Revisar el honorario';
+      return `Revisar honorario ${delTipo(this.tipo())}`;
     }
-    return this.honorario() ? 'Corregir honorario' : 'Cargar honorario';
+    return `${this.honorario() ? 'Corregir' : 'Cargar'} honorario ${delTipo(this.tipo())}`;
   });
 
   private readonly datos = linkedSignal(() => {

@@ -2,6 +2,8 @@ import { HttpClient, httpResource, HttpResourceRef } from '@angular/common/http'
 import { inject, Service } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
+export type TipoComprobante = 'FACTURA' | 'RECIBO';
+
 /** Los importes y porcentajes son texto para no perder decimales. */
 export interface Honorario {
   fechaDesde: string;
@@ -16,7 +18,8 @@ export interface HistorialDeHonorarios {
   servicio: string;
   esEventual: boolean;
   proximoAjuste: string | null;
-  honorarios: Honorario[];
+  /** Uno por cada tipo de comprobante que lleva el servicio. */
+  historiales: { tipoComprobante: TipoComprobante; honorarios: Honorario[] }[];
 }
 
 /** Lleva el monto o el porcentaje, no los dos. */
@@ -34,12 +37,16 @@ export interface CambioDeHonorario {
   recalculados: { fechaDesde: string; anterior: string; nuevo: string }[];
 }
 
+export function delTipo(tipo: TipoComprobante): string {
+  return tipo === 'FACTURA' ? 'de la factura' : 'del recibo';
+}
+
 /** Dirección de los honorarios de un servicio. */
 export function urlDeHonorarios(empresaId: string, servicioId: string): string {
   return `/api/empresas/${empresaId}/servicios/${servicioId}/honorarios`;
 }
 
-/** Cada honorario se identifica por su mes, por ejemplo 2026-05. */
+/** Cada honorario se identifica por su mes, por ejemplo 2026-05, dentro de su tipo de comprobante. */
 function mes(honorario: Honorario): string {
   return honorario.fechaDesde.slice(0, 7);
 }
@@ -53,7 +60,7 @@ export class HonorariosApi {
     return httpResource<HistorialDeHonorarios>(() => url());
   }
 
-  /** Informa qué cambiaría, sin guardar. */
+  /** Informa qué cambiaría, sin guardar. La dirección incluye el tipo, igual que en guardar y eliminar. */
   calcular(
     url: string,
     corregido: Honorario | undefined,

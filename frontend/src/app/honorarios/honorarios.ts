@@ -4,7 +4,13 @@ import { ConfirmarEliminacion } from '../confirmar-eliminacion';
 import { fecha, fechaCorta, importe, numero } from '../formato';
 import { mensajeDeError } from '../mensaje-de-error';
 import { HonorarioDialogo } from './honorario-dialogo';
-import { Honorario, HonorariosApi, urlDeHonorarios } from './honorarios-api';
+import {
+  delTipo,
+  Honorario,
+  HonorariosApi,
+  TipoComprobante,
+  urlDeHonorarios,
+} from './honorarios-api';
 
 @Component({
   selector: 'app-honorarios',
@@ -27,11 +33,20 @@ export class Honorarios {
   protected readonly importe = importe;
   protected readonly numero = numero;
 
+  /** «de la factura» o «del recibo». */
+  protected readonly delTipo = delTipo;
   protected readonly aviso = signal('');
-  /** Honorario del formulario abierto, «nuevo» para una carga o null si está cerrado. */
-  protected readonly enEdicion = signal<Honorario | 'nuevo' | null>(null);
-  protected readonly aEliminar = signal<Honorario | null>(null);
-  protected readonly eliminar = () => this.api.eliminar(this.url(), this.aEliminar()!);
+  /** Formulario abierto. Sin honorario, es para cargar uno. */
+  protected readonly enEdicion = signal<{ tipo: TipoComprobante; honorario?: Honorario } | null>(
+    null,
+  );
+  protected readonly aEliminar = signal<{ tipo: TipoComprobante; honorario: Honorario } | null>(
+    null,
+  );
+  protected readonly eliminar = () => {
+    const { tipo, honorario } = this.aEliminar()!;
+    return this.api.eliminar(`${this.url()}/${tipo}`, honorario);
+  };
 
   protected readonly proximoAjuste = linkedSignal(() =>
     this.historial.hasValue() ? (this.historial.value().proximoAjuste ?? '') : '',
@@ -39,14 +54,14 @@ export class Honorarios {
   protected readonly guardandoAjuste = signal(false);
   protected readonly errorDeAjuste = signal('');
 
-  protected abrirFormulario(honorario: Honorario | 'nuevo'): void {
+  protected abrirFormulario(tipo: TipoComprobante, honorario?: Honorario): void {
     this.aviso.set('');
-    this.enEdicion.set(honorario);
+    this.enEdicion.set({ tipo, honorario });
   }
 
-  protected pedirConfirmacion(honorario: Honorario): void {
+  protected pedirConfirmacion(tipo: TipoComprobante, honorario: Honorario): void {
     this.aviso.set('');
-    this.aEliminar.set(honorario);
+    this.aEliminar.set({ tipo, honorario });
   }
 
   protected actualizar(aviso: string): void {
