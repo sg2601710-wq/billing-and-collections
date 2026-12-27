@@ -4,7 +4,16 @@
     class="sticky top-0 h-dvh w-60 shrink-0 border-r border-outline-variant bg-surface-low p-4"
   >
     <p class="px-3 py-2 font-titulo text-xl/6 font-semibold">Sistema de Facturación</p>
-    <ul class="mt-4">
+    <ul class="mt-4 grid gap-1">
+      <li>
+        <a
+          routerLink="/comprobantes/generar"
+          routerLinkActive="bg-primary text-on-primary"
+          ariaCurrentWhenActive="page"
+          class="block rounded-sm px-3 py-2 font-semibold transition-colors duration-[120ms] not-aria-[current=page]:hover:bg-surface-high"
+          >Generar comprobantes</a
+        >
+      </li>
       <li>
         <a
           routerLink="/empresas"

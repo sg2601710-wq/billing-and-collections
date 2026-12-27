@@ -1,0 +1,255 @@
+<h1 class="text-[1.75rem]/[2.125rem] font-bold tracking-tight">Generar comprobantes</h1>
+<p class="mt-1 text-on-surface-variant">
+  Facturas y recibos mensuales que faltan generar, hasta el mes en curso.
+</p>
+
+<div role="status">
+  @if (aviso()) {
+    <p class="mt-4 rounded-sm bg-success-container px-4 py-3 text-on-success-container">
+      {{ aviso() }}
+    </p>
+  }
+</div>
+
+@if (pendientes.error()) {
+  <div role="alert" class="mensaje-error mt-4 flex items-center justify-between gap-4">
+    <p>{{ errorDeCarga() }}</p>
+    <button type="button" class="boton shrink-0" (click)="pendientes.reload()">
+      Volver a intentar
+    </button>
+  </div>
+} @else if (!pendientes.hasValue()) {
+  <p role="status" class="mt-6">Cargando comprobantes pendientes…</p>
+} @else if (pendientes.value().length === 0) {
+  <div class="mt-6 border border-outline-variant bg-surface-lowest p-6">
+    <h2 class="text-xl font-semibold">No falta generar ningún comprobante</h2>
+    <p class="mt-1">
+      Aparecen acá los servicios que tienen definidos su comprobante mensual y su primer mes. Podés
+      revisarlos en
+      <a routerLink="/empresas" class="font-semibold text-primary underline">Empresas</a>.
+    </p>
+  </div>
+} @else {
+  <form novalidate (submit)="generar($event)">
+    <div
+      class="sticky top-0 z-10 mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-outline-variant bg-surface py-3"
+    >
+      <label class="flex min-h-10 cursor-pointer items-center gap-3 font-semibold">
+        <input
+          #todos
+          type="checkbox"
+          class="size-5 accent-primary"
+          [checked]="total().todas"
+          [indeterminate]="total().algunas"
+          [disabled]="total().elegibles === 0"
+          (change)="elegir(todos.checked)"
+        />
+        Elegir todos
+      </label>
+      <button
+        type="submit"
+        class="boton boton-primario"
+        [disabled]="generando() || elegidas().length === 0"
+      >
+        {{
+          generando()
+            ? 'Generando…'
+            : elegidas().length === 0
+              ? 'Generar comprobantes'
+              : elegidas().length === 1
+                ? 'Generar 1 comprobante'
+                : 'Generar ' + elegidas().length + ' comprobantes'
+        }}
+      </button>
+      @if (error()) {
+        <p role="alert" class="mensaje-error w-full">{{ error() }}</p>
+      }
+    </div>
+
+    @if (sinDecidir()) {
+      <p class="mt-4 rounded-sm bg-warning-container px-4 py-3 text-on-warning-container">
+        {{
+          sinDecidir() === 1
+            ? 'Hay 1 comprobante con un ajuste pendiente.'
+            : 'Hay ' + sinDecidir() + ' comprobantes con un ajuste pendiente.'
+        }}
+        Antes de generar, cargá el honorario nuevo o mantené el actual.
+      </p>
+    }
+
+    @for (grupo of meses(); track grupo.periodo) {
+      <section class="mt-6" [attr.aria-labelledby]="'mes-' + grupo.periodo">
+        <h2 [id]="'mes-' + grupo.periodo" class="text-xl font-semibold first-letter:uppercase">
+          {{ mes(grupo.periodo) }}
+        </h2>
+        @if (grupo.filas[0].pendiente.plazoVencido) {
+          <p class="text-on-surface-variant">
+            Pasó el plazo del día 4 del mes siguiente. Se puede generar igual.
+          </p>
+        }
+        <div class="mt-3 rounded-sm border border-outline-variant bg-surface-lowest">
+          <table class="w-full text-left" [attr.aria-labelledby]="'mes-' + grupo.periodo">
+            <thead class="bg-surface-low">
+              <tr class="border-b border-outline-variant">
+                <th scope="col" class="w-px py-2 pl-4">
+                  <input
+                    #delMes
+                    type="checkbox"
+                    class="block size-5 accent-primary"
+                    [attr.aria-label]="'Elegir todos los de ' + mes(grupo.periodo)"
+                    [checked]="grupo.todas"
+                    [indeterminate]="grupo.algunas"
+                    [disabled]="grupo.elegibles === 0"
+                    (change)="elegir(delMes.checked, grupo.periodo)"
+                  />
+                </th>
+                <th scope="col" class="px-4 py-2 font-semibold">Empresa y servicio</th>
+                <th scope="col" class="px-4 py-2 font-semibold">Tipo</th>
+                <th scope="col" class="w-72 px-4 py-2 text-right font-semibold">Importe</th>
+                <th scope="col" class="w-52 px-4 py-2 font-semibold">Fecha de emisión</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (fila of grupo.filas; track fila.id) {
+                @let pendiente = fila.pendiente;
+                <tr
+                  class="border-b border-outline-variant align-top transition-colors duration-[120ms] last:border-b-0 hover:bg-surface-low"
+                  [attr.data-elegido]="fila.elegido ? '' : null"
+                >
+                  <td class="py-3 pl-4">
+                    <input
+                      #eleccion
+                      type="checkbox"
+                      class="block size-5 accent-primary"
+                      [attr.aria-label]="fila.nombre"
+                      [checked]="fila.elegido"
+                      [disabled]="fila.bloqueado"
+                      (change)="cambiar(fila.id, { elegido: eleccion.checked })"
+                    />
+                  </td>
+                  <th scope="row" class="px-4 py-2 font-normal wrap-anywhere">
+                    <span class="block font-semibold">{{ pendiente.empresa }}</span>
+                    {{ pendiente.servicio }}
+                    @if (pendiente.ajustePendiente) {
+                      <span class="mt-1 block">
+                        {{
+                          fila.mantiene
+                            ? 'Se mantiene el honorario. El ajuste sigue pendiente.'
+                            : 'Tiene un ajuste previsto para el ' +
+                              fecha(pendiente.proximoAjuste!) +
+                              '.'
+                        }}
+                      </span>
+                      <span class="mt-2 flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          class="boton"
+                          [attr.aria-label]="'Cargar honorario nuevo: ' + fila.nombre"
+                          (click)="cargarHonorario(pendiente)"
+                        >
+                          Cargar honorario nuevo
+                        </button>
+                        <button
+                          type="button"
+                          class="boton"
+                          [attr.aria-pressed]="fila.mantiene"
+                          [attr.aria-label]="'Mantener el actual: ' + fila.nombre"
+                          (click)="
+                            cambiar(fila.id, { mantener: !fila.mantiene, elegido: !fila.mantiene })
+                          "
+                        >
+                          {{ fila.mantiene ? '✓ Mantener el actual' : 'Mantener el actual' }}
+                        </button>
+                      </span>
+                    }
+                  </th>
+                  <td class="px-4 py-2">
+                    {{ pendiente.tipo === 'FACTURA' ? 'Factura' : 'Recibo' }}
+                  </td>
+                  <td class="px-4 py-2 text-right wrap-anywhere">
+                    @if (pendiente.montoEditable) {
+                      <input
+                        #monto
+                        class="campo text-right font-mono tabular-nums"
+                        inputmode="decimal"
+                        autocomplete="off"
+                        [attr.aria-label]="'Importe: ' + fila.nombre"
+                        [value]="fila.monto"
+                        (input)="cambiar(fila.id, { monto: monto.value })"
+                        [attr.aria-invalid]="!!fila.errorMonto"
+                        [attr.aria-describedby]="
+                          (fila.errorMonto ? 'error-monto-' + fila.id + ' ' : '') +
+                          'ayuda-monto-' +
+                          fila.id
+                        "
+                      />
+                      @if (fila.errorMonto) {
+                        <p [id]="'error-monto-' + fila.id" class="mt-1 text-error">
+                          {{ fila.errorMonto }}
+                        </p>
+                      }
+                      <p [id]="'ayuda-monto-' + fila.id" class="mt-1 text-on-surface-variant">
+                        {{ pendiente.tipo === 'FACTURA' ? 'Sin IVA.' : 'Es el total.' }}
+                        Es el primer mes: corregilo si fue incompleto.
+                      </p>
+                    } @else if (pendiente.monto) {
+                      <span class="block font-mono font-semibold tabular-nums">
+                        {{ importe(pendiente.totalConIva ?? pendiente.monto) }}
+                      </span>
+                      @if (pendiente.totalConIva) {
+                        <span class="block text-on-surface-variant">
+                          Sin IVA: {{ importe(pendiente.monto) }}
+                        </span>
+                      }
+                    } @else {
+                      <span class="block">Sin honorario para este mes</span>
+                    }
+                    @if (!pendiente.monto) {
+                      <button
+                        type="button"
+                        class="boton mt-2"
+                        [attr.aria-label]="'Cargar honorario: ' + fila.nombre"
+                        (click)="cargarHonorario(pendiente)"
+                      >
+                        Cargar honorario
+                      </button>
+                    }
+                  </td>
+                  <td class="px-4 py-2">
+                    <input
+                      #emision
+                      type="date"
+                      class="campo"
+                      [attr.aria-label]="'Fecha de emisión: ' + fila.nombre"
+                      [value]="fila.fechaEmision"
+                      (change)="cambiar(fila.id, { fechaEmision: emision.value })"
+                      [attr.aria-invalid]="!!fila.errorFecha"
+                      [attr.aria-describedby]="fila.errorFecha ? 'error-fecha-' + fila.id : null"
+                    />
+                    @if (fila.errorFecha) {
+                      <p [id]="'error-fecha-' + fila.id" class="mt-1 text-error">
+                        {{ fila.errorFecha }}
+                      </p>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+  </form>
+}
+
+@if (honorarioDe(); as pendiente) {
+  <app-honorario-dialogo
+    [url]="urlDelHonorario()"
+    [tipo]="pendiente.tipo"
+    [proximoAjuste]="
+      pendiente.ajustePendiente ? pendiente.proximoAjuste : pendiente.periodo + '-01'
+    "
+    (guardado)="honorarioGuardado()"
+    (cerrado)="honorarioDe.set(null)"
+  />
+}
