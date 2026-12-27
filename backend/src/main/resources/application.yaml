@@ -12,4 +12,6 @@ facturacion:
   # Se puede cambiar con la variable de entorno FACTURACION_CARPETA_DATOS
   carpeta-datos: ${LOCALAPPDATA:${user.home}}/SistemaFacturacion
 server:
+  # Solo acepta conexiones desde la misma PC (RNF-10)
+  address: 127.0.0.1
   port: 8081
