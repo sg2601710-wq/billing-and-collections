@@ -222,9 +222,11 @@ Se puede registrar por adelantado la orden y su primer período de vigencia. Gen
 
 ### RF-027 · Gestionar descripciones habituales
 
-Se elige el primer mes desde el que rige un texto. Al generar un mes anterior se toma la descripción vigente entonces. Cambiar la descripción habitual conserva el texto de los comprobantes ya generados. Una edición individual afecta solo al comprobante elegido.
+La descripción de cada comprobante mensual se arma automáticamente con el nombre del servicio, el período y, en las facturas, la orden de compra vigente si la hay. Por ejemplo: «Limpieza de oficinas, período 12/2026, según orden de compra OC-200». Antes de generar se puede ver cómo saldría la del mes en curso.
 
-**Reglas:** RN-104 y RN-114 a RN-116.
+La descripción habitual es opcional y reemplaza solo al nombre del servicio. Al agregarla se propone ese nombre, editable. Se elige el primer mes desde el que rige un texto. Al generar un mes anterior se toma la descripción vigente entonces. Cambiar la descripción habitual conserva el texto de los comprobantes ya generados. Una edición individual afecta solo al comprobante elegido.
+
+**Reglas:** RN-104, RN-108, RN-110 a RN-111 y RN-114 a RN-116.
 
 ### RF-028 · Completar y corregir comprobantes emitidos
 

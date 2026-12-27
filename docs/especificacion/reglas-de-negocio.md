@@ -370,7 +370,7 @@ Una edición puntual afecta solo al comprobante editado. Una aclaración de abri
 
 #### RN-115 — Cambio de descripción habitual
 
-Podés cambiar manualmente la descripción del servicio que se usará desde el período correspondiente.
+La descripción de cada comprobante mensual se arma con el nombre del servicio, el período facturado y, en las facturas, la orden de compra vigente si la hay. Podés cargar una descripción habitual, que reemplaza al nombre del servicio desde el período correspondiente. El período y la orden se agregan igual.
 
 <a id="rn-116"></a>
 
