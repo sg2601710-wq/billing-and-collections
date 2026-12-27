@@ -1,9 +1,6 @@
 package com.facturacion.backend.adaptadores.in.web;
 
-import com.facturacion.backend.puertos.in.ConsultarEmpresas;
-import com.facturacion.backend.puertos.in.EliminarEmpresa;
-import com.facturacion.backend.puertos.in.ModificarEmpresa;
-import com.facturacion.backend.puertos.in.RegistrarEmpresa;
+import com.facturacion.backend.puertos.in.GestionarEmpresas;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -22,37 +19,34 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 class EmpresaController {
 
-	private final RegistrarEmpresa registrarEmpresa;
-	private final ModificarEmpresa modificarEmpresa;
-	private final EliminarEmpresa eliminarEmpresa;
-	private final ConsultarEmpresas consultarEmpresas;
+	private final GestionarEmpresas empresas;
 
 	@GetMapping
 	List<EmpresaResponse> listar() {
-		return consultarEmpresas.listar().entrySet().stream()
+		return empresas.listar().entrySet().stream()
 				.map(empresa -> EmpresaResponse.de(empresa.getKey(), empresa.getValue())).toList();
 	}
 
 	@GetMapping("/{id}")
 	EmpresaResponse buscar(@PathVariable Long id) {
-		return EmpresaResponse.de(id, consultarEmpresas.buscar(id));
+		return EmpresaResponse.de(id, empresas.buscar(id));
 	}
 
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	EmpresaResponse registrar(@RequestBody EmpresaRequest solicitud) {
-		return buscar(registrarEmpresa.registrar(solicitud.aDominio()));
+		return buscar(empresas.registrar(solicitud.aDominio()));
 	}
 
 	@PutMapping("/{id}")
 	EmpresaResponse modificar(@PathVariable Long id, @RequestBody EmpresaRequest solicitud) {
-		modificarEmpresa.modificar(id, solicitud.aDominio());
+		empresas.modificar(id, solicitud.aDominio());
 		return buscar(id);
 	}
 
 	@DeleteMapping("/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void eliminar(@PathVariable Long id) {
-		eliminarEmpresa.eliminar(id);
+		empresas.eliminar(id);
 	}
 }

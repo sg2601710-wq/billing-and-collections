@@ -2,11 +2,8 @@ package com.facturacion.backend.aplicacion;
 
 import com.facturacion.backend.dominio.Empresa;
 import com.facturacion.backend.dominio.ReglaDeNegocioException;
-import com.facturacion.backend.puertos.in.ConsultarEmpresas;
-import com.facturacion.backend.puertos.in.EliminarEmpresa;
-import com.facturacion.backend.puertos.in.ModificarEmpresa;
+import com.facturacion.backend.puertos.in.GestionarEmpresas;
 import com.facturacion.backend.puertos.in.NoEncontradoException;
-import com.facturacion.backend.puertos.in.RegistrarEmpresa;
 import com.facturacion.backend.puertos.out.EmpresaRepository;
 import com.facturacion.backend.puertos.out.PagoRepository;
 import java.util.Map;
@@ -17,7 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 @RequiredArgsConstructor
-class EmpresaService implements RegistrarEmpresa, ModificarEmpresa, EliminarEmpresa, ConsultarEmpresas {
+class EmpresaService implements GestionarEmpresas {
 
 	private final EmpresaRepository empresas;
 	private final PagoRepository pagos;
