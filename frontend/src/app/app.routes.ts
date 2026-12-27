@@ -12,4 +12,9 @@ export const routes: Routes = [
     title: 'Servicios · Sistema de Facturación',
     loadComponent: () => import('./servicios/servicios').then((m) => m.Servicios),
   },
+  {
+    path: 'empresas/:empresaId/servicios/:servicioId/honorarios',
+    title: 'Honorarios · Sistema de Facturación',
+    loadComponent: () => import('./honorarios/honorarios').then((m) => m.Honorarios),
+  },
 ];

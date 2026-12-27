@@ -87,6 +87,14 @@
               }
             </td>
             <td class="px-4 py-2 whitespace-nowrap">
+              @if (!servicio.esEventual) {
+                <a
+                  class="boton mr-2"
+                  [routerLink]="['/empresas', empresaId(), 'servicios', servicio.id, 'honorarios']"
+                  [attr.aria-label]="'Honorarios de ' + servicio.nombre"
+                  >Honorarios</a
+                >
+              }
               <button
                 type="button"
                 class="boton"

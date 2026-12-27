@@ -1,0 +1,162 @@
+<a
+  [routerLink]="['/empresas', empresaId(), 'servicios']"
+  class="font-semibold text-primary underline"
+  >Volver a servicios</a
+>
+
+<header class="mt-2 flex items-center justify-between gap-4">
+  <h1 class="text-[1.75rem]/[2.125rem] font-bold tracking-tight wrap-anywhere">
+    Honorarios{{ historial.hasValue() ? ' de ' + historial.value().servicio : '' }}
+  </h1>
+  @if (historial.hasValue() && !historial.value().esEventual) {
+    <button type="button" class="boton boton-primario shrink-0" (click)="abrirFormulario('nuevo')">
+      Cargar honorario
+    </button>
+  }
+</header>
+
+<div role="status">
+  @if (aviso()) {
+    <p class="mt-4 rounded-sm bg-success-container px-4 py-3 text-on-success-container">
+      {{ aviso() }}
+    </p>
+  }
+</div>
+
+@if (historial.error()) {
+  <div role="alert" class="mensaje-error mt-4 flex items-center justify-between gap-4">
+    <p>{{ errorDeCarga() }}</p>
+    <button type="button" class="boton shrink-0" (click)="historial.reload()">
+      Volver a intentar
+    </button>
+  </div>
+} @else if (!historial.hasValue()) {
+  <p role="status" class="mt-6">Cargando honorarios…</p>
+} @else if (historial.value().esEventual) {
+  <p class="mt-6">
+    Es un trabajo eventual, así que no tiene honorario mensual. El importe se carga en su
+    comprobante.
+  </p>
+} @else {
+  <form class="mt-6" (submit)="guardarProximoAjuste($event)">
+    <label for="proximo" class="font-semibold">Próximo ajuste previsto (opcional)</label>
+    <div class="mt-1 flex gap-3">
+      <input
+        #proximo
+        id="proximo"
+        type="date"
+        class="campo max-w-52"
+        [value]="proximoAjuste()"
+        (input)="proximoAjuste.set(proximo.value)"
+        [attr.aria-invalid]="!!errorDeAjuste()"
+        [attr.aria-describedby]="errorDeAjuste() ? 'error-proximo' : null"
+      />
+      <button
+        type="submit"
+        class="boton"
+        [disabled]="
+          guardandoAjuste() || proximoAjuste() === (historial.value().proximoAjuste ?? '')
+        "
+      >
+        Guardar fecha
+      </button>
+    </div>
+    @if (errorDeAjuste()) {
+      <p id="error-proximo" role="alert" class="mt-1 text-error">{{ errorDeAjuste() }}</p>
+    }
+  </form>
+
+  @if (historial.value().honorarios.length === 0) {
+    <div class="mt-6 border border-outline-variant bg-surface-lowest p-6">
+      <h2 class="text-xl font-semibold">Todavía no hay honorarios</h2>
+      <p class="mt-1">Cargá el importe mensual acordado para este servicio.</p>
+    </div>
+  } @else {
+    <div class="mt-6 rounded-sm border border-outline-variant bg-surface-lowest">
+      <table class="w-full text-left">
+        <caption class="sr-only">
+          Historial de honorarios, del más reciente al más antiguo
+        </caption>
+        <thead class="bg-surface-low">
+          <tr class="border-b border-outline-variant">
+            <th scope="col" class="px-4 py-2 font-semibold">Rige desde</th>
+            <th scope="col" class="px-4 py-2 text-right font-semibold">Anterior</th>
+            <th scope="col" class="px-4 py-2 text-right font-semibold">Aumento</th>
+            <th scope="col" class="px-4 py-2 text-right font-semibold">Honorario</th>
+            <th scope="col" class="px-4 py-2 font-semibold">Registrado</th>
+            <th scope="col" class="px-4 py-2 font-semibold">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (honorario of historial.value().honorarios; track honorario.fechaDesde) {
+            <tr
+              class="border-b border-outline-variant transition-colors duration-[120ms] last:border-b-0 hover:bg-surface-low"
+            >
+              <th scope="row" class="px-4 py-2 font-semibold">
+                {{ fecha(honorario.fechaDesde) }}
+                @if (honorario.vigente) {
+                  <span class="insignia bg-success-container text-on-success-container"
+                    >Vigente</span
+                  >
+                }
+              </th>
+              <td class="min-w-50 px-4 py-2 text-right font-mono tabular-nums wrap-anywhere">
+                {{ honorario.anterior ? importe(honorario.anterior) : '—' }}
+              </td>
+              <td class="px-4 py-2 text-right whitespace-nowrap">
+                {{ honorario.porcentaje ? numero(honorario.porcentaje) + ' %' : 'Por importe' }}
+              </td>
+              <td
+                class="min-w-50 px-4 py-2 text-right font-mono font-semibold tabular-nums wrap-anywhere"
+              >
+                {{ importe(honorario.monto) }}
+              </td>
+              <td class="px-4 py-2 tabular-nums">{{ fechaCorta(honorario.fechaRegistro) }}</td>
+              <td class="px-4 py-2 whitespace-nowrap">
+                <button
+                  type="button"
+                  class="boton"
+                  [attr.aria-label]="'Corregir el honorario del ' + fecha(honorario.fechaDesde)"
+                  (click)="abrirFormulario(honorario)"
+                >
+                  Corregir
+                </button>
+                <button
+                  type="button"
+                  class="boton ml-2 text-error"
+                  [attr.aria-label]="'Eliminar el honorario del ' + fecha(honorario.fechaDesde)"
+                  (click)="pedirConfirmacion(honorario)"
+                >
+                  Eliminar
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+}
+
+@if (enEdicion(); as honorario) {
+  <app-honorario-dialogo
+    [url]="url()"
+    [honorario]="honorario === 'nuevo' ? undefined : honorario"
+    [proximoAjuste]="historial.hasValue() ? historial.value().proximoAjuste : null"
+    (guardado)="actualizar('Se guardó el honorario.')"
+    (cerrado)="enEdicion.set(null)"
+  />
+}
+
+@if (aEliminar(); as honorario) {
+  <app-confirmar-eliminacion
+    [nombre]="importe(honorario.monto) + ' desde el ' + fecha(honorario.fechaDesde)"
+    boton="Eliminar honorario"
+    [eliminar]="eliminar"
+    (eliminada)="actualizar('Se eliminó el honorario.')"
+    (cerrada)="aEliminar.set(null)"
+  >
+    Vuelve a regir el honorario anterior, y los aumentos en porcentaje posteriores se recalculan. No
+    cambia ningún comprobante ni saldo. Esta acción no se puede deshacer.
+  </app-confirmar-eliminacion>
+}

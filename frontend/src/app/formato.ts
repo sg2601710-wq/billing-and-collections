@@ -1,0 +1,39 @@
+/** Los importes se manejan como texto, porque un number de JavaScript perdería decimales. */
+
+/** «107501.075» → «107.501,075», con dos decimales como mínimo si se piden. */
+export function numero(valor: string, decimalesMinimos = 0): string {
+  const [entero, decimales = ''] = valor.split('.');
+  const conPuntos = entero.replace(/\B(?=(\d{3})+$)/g, '.');
+  const completos = decimales.padEnd(decimalesMinimos, '0');
+  return completos ? `${conPuntos},${completos}` : conPuntos;
+}
+
+/** Con espacio duro, para que el signo no quede en otro renglón. */
+export function importe(valor: string): string {
+  return `$\u00a0${numero(valor, 2)}`;
+}
+
+/** «107.501,075» → «107501.075». Null si no se entiende: «100.5» podría ser cien o mil. */
+export function leerNumero(texto: string): string | null {
+  const limpio = texto.trim();
+  return /^(\d+|\d{1,3}(\.\d{3})+)(,\d+)?$/.test(limpio)
+    ? limpio.replaceAll('.', '').replace(',', '.')
+    : null;
+}
+
+/** «2026-05-01» → «1 de mayo de 2026». */
+export function fecha(iso: string): string {
+  return new Date(`${iso}T00:00`).toLocaleDateString('es-AR', { dateStyle: 'long' });
+}
+
+/** «2026-05-01» → «01/05/2026». */
+export function fechaCorta(iso: string): string {
+  return iso.split('-').reverse().join('/');
+}
+
+/** Fecha local de hoy, con formato 2026-05-01. */
+export function hoy(): string {
+  const ahora = new Date();
+  const mes = String(ahora.getMonth() + 1).padStart(2, '0');
+  return `${ahora.getFullYear()}-${mes}-${String(ahora.getDate()).padStart(2, '0')}`;
+}

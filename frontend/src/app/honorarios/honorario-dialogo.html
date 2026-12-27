@@ -1,0 +1,153 @@
+<dialog
+  #dialogo
+  class="dialogo"
+  aria-labelledby="titulo-honorario"
+  (cancel)="cancelar($event)"
+  (close)="cerrado.emit()"
+>
+  <h1 #titulo id="titulo-honorario" tabindex="-1" class="text-xl font-semibold outline-none">
+    {{ tituloDelPaso() }}
+  </h1>
+
+  <form [formRoot]="formulario" class="mt-4 grid gap-4">
+    @if (cambio(); as cambio) {
+      <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+        <dt>Rige desde</dt>
+        <dd class="font-semibold">{{ fecha(formulario.fechaDesde().value()) }}</dd>
+        <dt>Honorario anterior</dt>
+        <dd class="font-mono tabular-nums wrap-anywhere">
+          {{ cambio.anterior ? importe(cambio.anterior) : 'No había' }}
+        </dd>
+        <dt>Honorario nuevo</dt>
+        <dd class="font-mono font-semibold tabular-nums wrap-anywhere">
+          {{ importe(cambio.nuevo) }}
+        </dd>
+      </dl>
+      @if (cambio.reemplazados.length > 0) {
+        <div class="rounded-sm bg-warning-container px-4 py-3 text-on-warning-container">
+          <p class="font-semibold">Reemplaza lo que estaba cargado:</p>
+          <ul>
+            @for (reemplazado of cambio.reemplazados; track reemplazado.fechaDesde) {
+              <li class="wrap-anywhere">
+                {{ importe(reemplazado.monto) }} desde el {{ fecha(reemplazado.fechaDesde) }}
+              </li>
+            }
+          </ul>
+        </div>
+      }
+      @if (cambio.recalculados.length > 0) {
+        <div class="rounded-sm bg-warning-container px-4 py-3 text-on-warning-container">
+          <p class="font-semibold">También cambian los aumentos en porcentaje posteriores:</p>
+          <ul>
+            @for (recalculado of cambio.recalculados; track recalculado.fechaDesde) {
+              <li class="wrap-anywhere">
+                Desde el {{ fecha(recalculado.fechaDesde) }}: de
+                {{ importe(recalculado.anterior) }} a {{ importe(recalculado.nuevo) }}
+              </li>
+            }
+          </ul>
+        </div>
+      }
+    } @else {
+      @let errorDesde = mensaje(formulario.fechaDesde);
+      <div>
+        <label for="desde" class="font-semibold">Rige desde</label>
+        <input
+          id="desde"
+          type="date"
+          class="campo mt-1"
+          autofocus
+          [formField]="formulario.fechaDesde"
+          [attr.aria-invalid]="!!errorDesde"
+          [attr.aria-describedby]="errorDesde ? 'ayuda-desde error-desde' : 'ayuda-desde'"
+        />
+        <p id="ayuda-desde" class="mt-1 text-on-surface-variant">
+          Ese mes se factura completo con el honorario nuevo.
+        </p>
+        @if (errorDesde) {
+          <p id="error-desde" role="alert" class="mt-1 text-error">{{ errorDesde }}</p>
+        }
+      </div>
+
+      <fieldset>
+        <legend class="font-semibold">Forma de carga</legend>
+        <div class="mt-1 flex gap-6">
+          <label class="flex items-center gap-2">
+            <input
+              type="radio"
+              value="importe"
+              class="size-4 accent-primary"
+              [formField]="formulario.forma"
+            />
+            Importe completo
+          </label>
+          <label class="flex items-center gap-2">
+            <input
+              type="radio"
+              value="porcentaje"
+              class="size-4 accent-primary"
+              [formField]="formulario.forma"
+            />
+            Porcentaje de aumento
+          </label>
+        </div>
+      </fieldset>
+
+      @let errorValor = mensaje(formulario.valor);
+      <div>
+        <label for="valor" class="font-semibold">
+          {{ formulario.forma().value() === 'importe' ? 'Importe ($)' : 'Aumento (%)' }}
+        </label>
+        <input
+          id="valor"
+          class="campo mt-1 font-mono tabular-nums"
+          inputmode="decimal"
+          autocomplete="off"
+          [formField]="formulario.valor"
+          [attr.aria-invalid]="!!errorValor"
+          [attr.aria-describedby]="errorValor ? 'ayuda-valor error-valor' : 'ayuda-valor'"
+        />
+        <p id="ayuda-valor" class="mt-1 text-on-surface-variant">
+          {{
+            formulario.forma().value() === 'importe'
+              ? 'En facturas, sin IVA.'
+              : 'Se calcula sobre el honorario anterior.'
+          }}
+        </p>
+        @if (errorValor) {
+          <p id="error-valor" role="alert" class="mt-1 text-error">{{ errorValor }}</p>
+        }
+      </div>
+
+      @let errorRegistro = mensaje(formulario.fechaRegistro);
+      <div>
+        <label for="registro" class="font-semibold">Fecha de registro</label>
+        <input
+          id="registro"
+          type="date"
+          class="campo mt-1"
+          [formField]="formulario.fechaRegistro"
+          [attr.aria-invalid]="!!errorRegistro"
+          [attr.aria-describedby]="errorRegistro ? 'error-registro' : null"
+        />
+        @if (errorRegistro) {
+          <p id="error-registro" role="alert" class="mt-1 text-error">{{ errorRegistro }}</p>
+        }
+      </div>
+    }
+
+    @if (error()) {
+      <p role="alert" class="mensaje-error">{{ error() }}</p>
+    }
+
+    <div class="flex justify-end gap-3">
+      <button type="button" class="boton" (click)="cancelar($event)">Cancelar</button>
+      @if (cambio()) {
+        <button type="button" class="boton" (click)="volver()">Volver</button>
+      }
+      <button type="submit" class="boton boton-primario" [disabled]="formulario().submitting()">
+        {{ cambio() ? 'Guardar honorario' : 'Revisar' }}
+      </button>
+    </div>
+  </form>
+</dialog>
