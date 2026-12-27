@@ -5,6 +5,7 @@ import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 import lombok.AccessLevel;
@@ -23,7 +24,7 @@ public class Servicio {
 	private List<YearMonth> periodosSinRecordatorio = new ArrayList<>();
 	@Setter(AccessLevel.NONE)
 	private List<VigenciaServicio> vigencias = List.of();
-	/** Ordenados por fecha, con un honorario por mes como máximo (RN-042). */
+	/** Cada tipo de comprobante tiene los suyos, ordenados por fecha y con uno por mes como máximo (RN-042). */
 	private List<HistoricoHonorario> historicoHonorarios = List.of();
 	/** Ordenadas por mes, con una por mes como máximo. */
 	private List<OrdenDeCompra> ordenesDeCompra = List.of();
@@ -49,8 +50,8 @@ public class Servicio {
 	}
 
 	/**
-	 * Los meses que quedan entre dos vigencias son una suspensión. Con una sola vigencia puede faltar el primer mes
-	 * (RF-002).
+	 * Puede haber factura y recibo en el mismo mes, con una vigencia para cada uno. Los meses sin ninguna son una
+	 * suspensión. Con una sola vigencia puede faltar el primer mes (RF-002).
 	 */
 	public void hacerPermanente(List<VigenciaServicio> vigencias) {
 		if (vigencias.size() > 1 && vigencias.stream().anyMatch(vigencia -> vigencia.getPeriodoDesde() == null)) {
@@ -58,65 +59,90 @@ public class Servicio {
 		}
 		List<VigenciaServicio> ordenadas = vigencias.size() < 2 ? List.copyOf(vigencias)
 				: vigencias.stream().sorted(Comparator.comparing(VigenciaServicio::getPeriodoDesde)).toList();
-		for (int i = 1; i < ordenadas.size(); i++) {
-			YearMonth hastaAnterior = ordenadas.get(i - 1).getPeriodoHasta();
-			if (hastaAnterior == null) {
-				throw new ReglaDeNegocioException(
-						"Hay un período sin último mes y otro que empieza después. Indicá el último mes del anterior.");
-			}
-			if (!hastaAnterior.isBefore(ordenadas.get(i).getPeriodoDesde())) {
-				throw new ReglaDeNegocioException(
-						"Hay dos períodos que comparten meses. Corregí el primer o el último mes de uno de ellos.");
+		for (int i = 0; i < ordenadas.size(); i++) {
+			for (VigenciaServicio otra : ordenadas.subList(i + 1, ordenadas.size())) {
+				verificarQueConviven(ordenadas.get(i), otra);
 			}
 		}
 		this.esEventual = false;
 		this.vigencias = ordenadas;
 	}
 
+	private static void verificarQueConviven(VigenciaServicio una, VigenciaServicio otra) {
+		if (!una.comparteMesesCon(otra)) {
+			return;
+		}
+		if (una.getTipoComprobante() == null || otra.getTipoComprobante() == null) {
+			throw new ReglaDeNegocioException("Hay dos períodos que comparten meses. Indicá cuál es de factura y cuál de"
+					+ " recibo, o corregí sus meses.");
+		}
+		if (una.getTipoComprobante() == otra.getTipoComprobante()) {
+			throw new ReglaDeNegocioException("Hay dos períodos de " + una.getTipoComprobante().name().toLowerCase()
+					+ " que comparten meses. Corregí el primer o el último mes de uno de ellos.");
+		}
+	}
+
 	/** Es permanente y todavía no se indicó su último mes. */
 	public boolean sigueVigente() {
-		return !esEventual && (vigencias.isEmpty() || vigencias.getLast().getPeriodoHasta() == null);
+		return !esEventual && (vigencias.isEmpty()
+				|| vigencias.stream().anyMatch(vigencia -> vigencia.getPeriodoHasta() == null));
 	}
 
 	/** Puede ser una fecha pasada, si el ajuste está atrasado, pero no un mes que ya cubre un honorario cargado. */
 	public void definirProximoAjuste(LocalDate fecha) {
 		if (fecha != null) {
 			Fechas.verificarAnio(fecha.getYear());
-			if (!historicoHonorarios.isEmpty()) {
-				YearMonth ultimo = historicoHonorarios.getLast().mes();
-				if (!YearMonth.from(fecha).isAfter(ultimo)) {
-					throw new ReglaDeNegocioException("El último honorario rige desde " + Fechas.enPalabras(ultimo)
-							+ ". Elegí una fecha posterior a ese mes.");
-				}
-			}
+			mesYaAjustado(YearMonth.from(fecha)).ifPresent(ultimo -> {
+				throw new ReglaDeNegocioException("El último honorario rige desde " + Fechas.enPalabras(ultimo)
+						+ ". Elegí una fecha posterior a ese mes.");
+			});
 		}
 		this.proximoAjuste = fecha;
 	}
 
 	/**
-	 * Agrega un honorario y recalcula los aumentos porcentuales posteriores. Reemplaza al del mismo mes (RN-042) y, si
-	 * se indica, al del mes corregido. Si alcanza la fecha del próximo ajuste, ese ajuste queda cumplido.
+	 * Si todos los tipos que se facturan ese mes ya tienen un honorario desde entonces, devuelve el mes en que empieza
+	 * el último del tipo más atrasado.
+	 */
+	private Optional<YearMonth> mesYaAjustado(YearMonth mes) {
+		List<TipoComprobante> tipos = vigencias.stream().filter(vigencia -> vigencia.incluye(mes))
+				.map(VigenciaServicio::getTipoComprobante).filter(Objects::nonNull).toList();
+		if (tipos.isEmpty()) {
+			tipos = historicoHonorarios.stream().map(HistoricoHonorario::getTipoComprobante).distinct().toList();
+		}
+		if (tipos.stream().anyMatch(tipo -> honorariosDe(tipo).isEmpty())) {
+			return Optional.empty();
+		}
+		return tipos.stream().map(tipo -> honorariosDe(tipo).getLast().mes()).min(Comparator.naturalOrder())
+				.filter(ultimo -> !ultimo.isBefore(mes));
+	}
+
+	/**
+	 * Agrega un honorario y recalcula los aumentos porcentuales posteriores de su tipo. Reemplaza al del mismo mes
+	 * (RN-042) y, si se indica, al del mes corregido. El próximo ajuste queda cumplido cuando lo alcanzan los
+	 * honorarios de todos los tipos que se facturan.
 	 */
 	public CambioDeHonorario cargarHonorario(YearMonth corregido, HistoricoHonorario honorario) {
 		if (esEventual) {
 			throw new ReglaDeNegocioException(
 					"Los trabajos eventuales no tienen honorario mensual. El importe se carga en su comprobante.");
 		}
-		List<HistoricoHonorario> previos = historicoHonorarios;
+		TipoComprobante tipo = honorario.getTipoComprobante();
+		List<HistoricoHonorario> previos = honorariosDe(tipo);
 		List<HistoricoHonorario> reemplazados = previos.stream()
 				.filter(previo -> previo.mes().equals(honorario.mes()) || previo.mes().equals(corregido)).toList();
 		List<HistoricoHonorario> resultado = new ArrayList<>(previos);
 		resultado.removeAll(reemplazados);
 		resultado.add(honorario);
-		historicoHonorarios = encadenar(resultado);
-		if (proximoAjuste != null && !honorario.mes().isBefore(YearMonth.from(proximoAjuste))) {
+		reemplazarHonorarios(tipo, resultado);
+		if (proximoAjuste != null && mesYaAjustado(YearMonth.from(proximoAjuste)).isPresent()) {
 			proximoAjuste = null;
 		}
 
 		List<CambioDeHonorario.Recalculado> recalculados = new ArrayList<>();
 		for (HistoricoHonorario previo : previos) {
 			if (!reemplazados.contains(previo)) {
-				HistoricoHonorario actual = honorarioDe(previo.mes()).orElseThrow();
+				HistoricoHonorario actual = honorarioDe(tipo, previo.mes()).orElseThrow();
 				if (actual.getMonto().compareTo(previo.getMonto()) != 0) {
 					recalculados.add(new CambioDeHonorario.Recalculado(previo.getFechaDesde(), previo.getMonto(),
 							actual.getMonto()));
@@ -124,22 +150,27 @@ public class Servicio {
 			}
 		}
 		return new CambioDeHonorario(
-				honorarioDe(honorario.mes().minusMonths(1)).map(HistoricoHonorario::getMonto).orElse(null),
-				honorarioDe(honorario.mes()).orElseThrow(), reemplazados, recalculados);
+				honorarioDe(tipo, honorario.mes().minusMonths(1)).map(HistoricoHonorario::getMonto).orElse(null),
+				honorarioDe(tipo, honorario.mes()).orElseThrow(), reemplazados, recalculados);
 	}
 
-	/** Quita el honorario que empieza ese mes y recalcula los aumentos porcentuales posteriores. */
-	public void quitarHonorario(YearMonth mes) {
-		historicoHonorarios = encadenar(
-				historicoHonorarios.stream().filter(honorario -> !honorario.mes().equals(mes)).toList());
+	/** Quita el honorario que empieza ese mes y recalcula los aumentos porcentuales posteriores de su tipo. */
+	public void quitarHonorario(TipoComprobante tipo, YearMonth mes) {
+		reemplazarHonorarios(tipo,
+				honorariosDe(tipo).stream().filter(honorario -> !honorario.mes().equals(mes)).toList());
+	}
+
+	/** Historial de la factura o del recibo, ordenado por fecha. */
+	public List<HistoricoHonorario> honorariosDe(TipoComprobante tipo) {
+		return historicoHonorarios.stream().filter(honorario -> honorario.getTipoComprobante() == tipo).toList();
 	}
 
 	/** Honorario con que se factura ese mes (RN-041). */
-	public Optional<HistoricoHonorario> honorarioDe(YearMonth mes) {
-		return ultimoHasta(mes, historicoHonorarios, HistoricoHonorario::mes);
+	public Optional<HistoricoHonorario> honorarioDe(TipoComprobante tipo, YearMonth mes) {
+		return ultimoHasta(mes, honorariosDe(tipo), HistoricoHonorario::mes);
 	}
 
-	private static List<HistoricoHonorario> encadenar(List<HistoricoHonorario> honorarios) {
+	private void reemplazarHonorarios(TipoComprobante tipo, List<HistoricoHonorario> honorarios) {
 		List<HistoricoHonorario> ordenados = honorarios.stream()
 				.sorted(Comparator.comparing(HistoricoHonorario::getFechaDesde)).toList();
 		List<HistoricoHonorario> encadenados = new ArrayList<>();
@@ -147,7 +178,10 @@ public class Servicio {
 			LocalDate hasta = i + 1 < ordenados.size() ? ordenados.get(i + 1).getFechaDesde().minusDays(1) : null;
 			encadenados.add(ordenados.get(i).despuesDe(encadenados.isEmpty() ? null : encadenados.getLast(), hasta));
 		}
-		return encadenados;
+		List<HistoricoHonorario> resultado = new ArrayList<>(historicoHonorarios);
+		resultado.removeIf(honorario -> honorario.getTipoComprobante() == tipo);
+		resultado.addAll(encadenados);
+		historicoHonorarios = resultado;
 	}
 
 	/** Agrega la descripción o, si se indica un mes, reemplaza la que empieza ese mes. */

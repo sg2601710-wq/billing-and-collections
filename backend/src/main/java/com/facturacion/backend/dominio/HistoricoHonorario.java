@@ -5,18 +5,25 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import lombok.Getter;
 
-/** Honorario mensual que rige desde una fecha. Con porcentaje, el monto se calcula sobre el honorario anterior. */
+/**
+ * Honorario mensual de la factura o del recibo que rige desde una fecha.
+ * Con porcentaje, el monto se calcula sobre el honorario anterior del mismo tipo.
+ */
 @Getter
 public class HistoricoHonorario {
 
+	private final TipoComprobante tipoComprobante;
 	private final LocalDate fechaDesde;
 	private final LocalDate fechaHasta;
 	private final BigDecimal monto;
 	private final BigDecimal porcentaje;
 	private final LocalDate fechaRegistro;
 
-	public HistoricoHonorario(LocalDate fechaDesde, LocalDate fechaHasta, BigDecimal monto, BigDecimal porcentaje,
-			LocalDate fechaRegistro) {
+	public HistoricoHonorario(TipoComprobante tipoComprobante, LocalDate fechaDesde, LocalDate fechaHasta,
+			BigDecimal monto, BigDecimal porcentaje, LocalDate fechaRegistro) {
+		if (tipoComprobante == null) {
+			throw new ReglaDeNegocioException("Indicá si el honorario es de la factura o del recibo.");
+		}
 		if (fechaDesde == null) {
 			throw new ReglaDeNegocioException("Indicá desde qué fecha rige el honorario.");
 		}
@@ -35,6 +42,7 @@ public class HistoricoHonorario {
 			throw new ReglaDeNegocioException(
 					"El porcentaje tiene que ser mayor que cero. Para bajar el honorario, ingresá el importe completo.");
 		}
+		this.tipoComprobante = tipoComprobante;
 		this.fechaDesde = fechaDesde;
 		this.fechaHasta = fechaHasta;
 		this.monto = sinCerosSobrantes(monto);
@@ -42,14 +50,15 @@ public class HistoricoHonorario {
 		this.fechaRegistro = fechaRegistro;
 	}
 
-	public static HistoricoHonorario conImporte(LocalDate fechaDesde, BigDecimal monto, LocalDate fechaRegistro) {
-		return new HistoricoHonorario(fechaDesde, null, monto, null, fechaRegistro);
+	public static HistoricoHonorario conImporte(TipoComprobante tipo, LocalDate fechaDesde, BigDecimal monto,
+			LocalDate fechaRegistro) {
+		return new HistoricoHonorario(tipo, fechaDesde, null, monto, null, fechaRegistro);
 	}
 
 	/** El monto queda sin calcular hasta cargarlo en el servicio. */
-	public static HistoricoHonorario conPorcentaje(LocalDate fechaDesde, BigDecimal porcentaje,
+	public static HistoricoHonorario conPorcentaje(TipoComprobante tipo, LocalDate fechaDesde, BigDecimal porcentaje,
 			LocalDate fechaRegistro) {
-		return new HistoricoHonorario(fechaDesde, null, null, porcentaje, fechaRegistro);
+		return new HistoricoHonorario(tipo, fechaDesde, null, null, porcentaje, fechaRegistro);
 	}
 
 	/** Se factura el mes completo al mismo valor, aunque empiece a regir a mitad de mes (RN-040). */
@@ -60,14 +69,14 @@ public class HistoricoHonorario {
 	/** El mismo honorario ubicado después de otro, sin redondear el resultado (RN-048). */
 	HistoricoHonorario despuesDe(HistoricoHonorario anterior, LocalDate fechaHasta) {
 		if (porcentaje == null) {
-			return new HistoricoHonorario(fechaDesde, fechaHasta, monto, null, fechaRegistro);
+			return new HistoricoHonorario(tipoComprobante, fechaDesde, fechaHasta, monto, null, fechaRegistro);
 		}
 		if (anterior == null) {
 			throw new ReglaDeNegocioException("El honorario de " + Fechas.enPalabras(mes())
 					+ " es un porcentaje y no tiene uno anterior sobre el que calcularse. Cargalo primero como importe.");
 		}
 		BigDecimal aumentado = anterior.monto.multiply(porcentaje.add(BigDecimal.valueOf(100))).movePointLeft(2);
-		return new HistoricoHonorario(fechaDesde, fechaHasta, aumentado, porcentaje, fechaRegistro);
+		return new HistoricoHonorario(tipoComprobante, fechaDesde, fechaHasta, aumentado, porcentaje, fechaRegistro);
 	}
 
 	private static BigDecimal sinCerosSobrantes(BigDecimal valor) {

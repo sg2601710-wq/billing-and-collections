@@ -3,6 +3,7 @@ package com.facturacion.backend.aplicacion;
 import com.facturacion.backend.dominio.CambioDeHonorario;
 import com.facturacion.backend.dominio.HistoricoHonorario;
 import com.facturacion.backend.dominio.Servicio;
+import com.facturacion.backend.dominio.TipoComprobante;
 import com.facturacion.backend.puertos.in.GestionarHonorarios;
 import com.facturacion.backend.puertos.in.GestionarServicios;
 import com.facturacion.backend.puertos.in.NoEncontradoException;
@@ -36,10 +37,10 @@ class HonorarioService implements GestionarHonorarios {
 	}
 
 	@Override
-	public void eliminar(Long empresaId, Long servicioId, YearMonth mes) {
+	public void eliminar(Long empresaId, Long servicioId, TipoComprobante tipo, YearMonth mes) {
 		Servicio servicio = servicios.buscar(empresaId, servicioId);
-		verificarQueExiste(servicio, mes);
-		servicio.quitarHonorario(mes);
+		verificarQueExiste(servicio, tipo, mes);
+		servicio.quitarHonorario(tipo, mes);
 		repositorio.actualizar(servicioId, servicio);
 	}
 
@@ -52,13 +53,13 @@ class HonorarioService implements GestionarHonorarios {
 
 	private static CambioDeHonorario cargarEn(Servicio servicio, YearMonth corregido, HistoricoHonorario honorario) {
 		if (corregido != null) {
-			verificarQueExiste(servicio, corregido);
+			verificarQueExiste(servicio, honorario.getTipoComprobante(), corregido);
 		}
 		return servicio.cargarHonorario(corregido, honorario);
 	}
 
-	private static void verificarQueExiste(Servicio servicio, YearMonth mes) {
-		if (servicio.getHistoricoHonorarios().stream().noneMatch(honorario -> honorario.mes().equals(mes))) {
+	private static void verificarQueExiste(Servicio servicio, TipoComprobante tipo, YearMonth mes) {
+		if (servicio.honorariosDe(tipo).stream().noneMatch(honorario -> honorario.mes().equals(mes))) {
 			throw new NoEncontradoException("Ese honorario no existe o fue eliminado. Actualizá el listado.");
 		}
 	}

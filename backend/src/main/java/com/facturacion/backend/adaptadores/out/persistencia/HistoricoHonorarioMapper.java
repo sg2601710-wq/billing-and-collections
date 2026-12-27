@@ -8,12 +8,12 @@ final class HistoricoHonorarioMapper {
 	}
 
 	static HistoricoHonorarioEmbeddable aEntidad(HistoricoHonorario honorario) {
-		return new HistoricoHonorarioEmbeddable(honorario.getFechaDesde(), honorario.getFechaHasta(), honorario.getMonto(),
-				honorario.getPorcentaje(), honorario.getFechaRegistro());
+		return new HistoricoHonorarioEmbeddable(honorario.getTipoComprobante(), honorario.getFechaDesde(),
+				honorario.getFechaHasta(), honorario.getMonto(), honorario.getPorcentaje(), honorario.getFechaRegistro());
 	}
 
 	static HistoricoHonorario aDominio(HistoricoHonorarioEmbeddable fila) {
-		return new HistoricoHonorario(fila.fechaDesde(), fila.fechaHasta(), fila.monto(),
+		return new HistoricoHonorario(fila.tipoComprobante(), fila.fechaDesde(), fila.fechaHasta(), fila.monto(),
 				fila.porcentaje(), fila.fechaRegistro());
 	}
 }

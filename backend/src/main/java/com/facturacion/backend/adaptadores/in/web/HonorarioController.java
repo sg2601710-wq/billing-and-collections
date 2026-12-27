@@ -1,5 +1,6 @@
 package com.facturacion.backend.adaptadores.in.web;
 
+import com.facturacion.backend.dominio.TipoComprobante;
 import com.facturacion.backend.puertos.in.GestionarHonorarios;
 import com.facturacion.backend.puertos.in.GestionarServicios;
 import java.time.YearMonth;
@@ -16,7 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Cada honorario se identifica por el mes en que empieza a regir, por ejemplo 2026-05. */
+/** Cada honorario se identifica por su tipo de comprobante y el mes en que empieza, por ejemplo FACTURA/2026-05. */
 @RestController
 @RequestMapping("/api/empresas/{empresaId}/servicios/{servicioId}/honorarios")
 @RequiredArgsConstructor
@@ -30,31 +31,34 @@ class HonorarioController {
 		return HonorariosResponse.de(servicios.buscar(empresaId, servicioId));
 	}
 
-	@PostMapping("/calculo")
+	@PostMapping("/{tipo}/calculo")
 	CambioDeHonorarioResponse calcular(@PathVariable Long empresaId, @PathVariable Long servicioId,
-			@RequestParam(required = false) YearMonth corregido, @RequestBody HonorarioRequest solicitud) {
+			@PathVariable TipoComprobante tipo, @RequestParam(required = false) YearMonth corregido,
+			@RequestBody HonorarioRequest solicitud) {
 		return CambioDeHonorarioResponse
-				.de(honorarios.calcular(empresaId, servicioId, corregido, solicitud.aDominio()));
+				.de(honorarios.calcular(empresaId, servicioId, corregido, solicitud.aDominio(tipo)));
 	}
 
-	@PostMapping
+	@PostMapping("/{tipo}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void registrar(@PathVariable Long empresaId, @PathVariable Long servicioId,
-			@RequestBody HonorarioRequest solicitud) {
-		honorarios.cargar(empresaId, servicioId, null, solicitud.aDominio());
+			@PathVariable TipoComprobante tipo, @RequestBody HonorarioRequest solicitud) {
+		honorarios.cargar(empresaId, servicioId, null, solicitud.aDominio(tipo));
 	}
 
-	@PutMapping("/{mes}")
+	@PutMapping("/{tipo}/{mes}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void corregir(@PathVariable Long empresaId, @PathVariable Long servicioId, @PathVariable YearMonth mes,
+	void corregir(@PathVariable Long empresaId, @PathVariable Long servicioId,
+			@PathVariable TipoComprobante tipo, @PathVariable YearMonth mes,
 			@RequestBody HonorarioRequest solicitud) {
-		honorarios.cargar(empresaId, servicioId, mes, solicitud.aDominio());
+		honorarios.cargar(empresaId, servicioId, mes, solicitud.aDominio(tipo));
 	}
 
-	@DeleteMapping("/{mes}")
+	@DeleteMapping("/{tipo}/{mes}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void eliminar(@PathVariable Long empresaId, @PathVariable Long servicioId, @PathVariable YearMonth mes) {
-		honorarios.eliminar(empresaId, servicioId, mes);
+	void eliminar(@PathVariable Long empresaId, @PathVariable Long servicioId,
+			@PathVariable TipoComprobante tipo, @PathVariable YearMonth mes) {
+		honorarios.eliminar(empresaId, servicioId, tipo, mes);
 	}
 
 	@PutMapping("/proximo-ajuste")

@@ -25,6 +25,15 @@ public class VigenciaServicio {
 		this.tipoComprobante = tipoComprobante;
 	}
 
+	public boolean incluye(YearMonth mes) {
+		return (periodoDesde == null || !mes.isBefore(periodoDesde))
+				&& (periodoHasta == null || !mes.isAfter(periodoHasta));
+	}
+
+	boolean comparteMesesCon(VigenciaServicio otra) {
+		return incluye(otra.periodoDesde) || otra.incluye(periodoDesde);
+	}
+
 	private static void verificarAnio(YearMonth periodo) {
 		if (periodo != null) {
 			Fechas.verificarAnio(periodo.getYear());
