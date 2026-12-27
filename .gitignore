@@ -33,8 +33,7 @@ coverage/
 .DS_Store
 Thumbs.db
 
-# draw.io (solo se versiona el PDF exportado)
-*.drawio
+# draw.io (copias y temporales)
 *.drawio.bkp
 *.drawio.dtmp
 
