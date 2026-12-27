@@ -1,3 +1,15 @@
 spring:
   application:
     name: backend
+  datasource:
+    url: jdbc:sqlite:${facturacion.carpeta-datos}/facturacion.db?foreign_keys=true
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+
+facturacion:
+  # Se puede cambiar con la variable de entorno FACTURACION_CARPETA_DATOS
+  carpeta-datos: ${LOCALAPPDATA:${user.home}}/SistemaFacturacion
+server:
+  port: 8081
