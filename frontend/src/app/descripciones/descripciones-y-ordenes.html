@@ -1,0 +1,132 @@
+<a
+  [routerLink]="['/empresas', empresaId(), 'servicios']"
+  class="font-semibold text-primary underline"
+  >Volver a servicios</a
+>
+
+<h1 class="mt-2 text-[1.75rem]/[2.125rem] font-bold tracking-tight wrap-anywhere">
+  Descripciones y órdenes{{ servicio.hasValue() ? ' de ' + servicio.value().nombre : '' }}
+</h1>
+
+<div role="status">
+  @if (aviso()) {
+    <p class="mt-4 rounded-sm bg-success-container px-4 py-3 text-on-success-container">
+      {{ aviso() }}
+    </p>
+  }
+</div>
+
+@if (servicio.error()) {
+  <div role="alert" class="mensaje-error mt-4 flex items-center justify-between gap-4">
+    <p>{{ errorDeCarga() }}</p>
+    <button type="button" class="boton shrink-0" (click)="servicio.reload()">
+      Volver a intentar
+    </button>
+  </div>
+} @else if (!servicio.hasValue()) {
+  <p role="status" class="mt-6">Cargando…</p>
+} @else if (servicio.value().esEventual) {
+  <p class="mt-6">Es un trabajo eventual. La descripción se carga en su comprobante.</p>
+} @else {
+  @for (seccion of secciones(); track seccion.tipo) {
+    <section class="mt-6" [attr.aria-labelledby]="'titulo-' + seccion.tipo">
+      <div class="flex items-end justify-between gap-4">
+        <div>
+          <h2 [id]="'titulo-' + seccion.tipo" class="text-xl font-semibold">
+            {{ seccion.titulo }}
+          </h2>
+          <p class="text-on-surface-variant">{{ seccion.ayuda }}</p>
+        </div>
+        <button
+          type="button"
+          class="boton boton-primario shrink-0"
+          (click)="abrirFormulario(seccion.tipo)"
+        >
+          {{ seccion.boton }}
+        </button>
+      </div>
+
+      @if (seccion.registros.length === 0) {
+        <p class="mt-3 border border-outline-variant bg-surface-lowest px-4 py-3">
+          {{ seccion.vacio }}
+        </p>
+      } @else {
+        <div class="mt-3 rounded-sm border border-outline-variant bg-surface-lowest">
+          <table class="w-full text-left" [attr.aria-labelledby]="'titulo-' + seccion.tipo">
+            <thead class="bg-surface-low">
+              <tr class="border-b border-outline-variant">
+                <th scope="col" class="px-4 py-2 font-semibold">{{ seccion.columna }}</th>
+                <th scope="col" class="w-80 px-4 py-2 font-semibold">Meses</th>
+                <th scope="col" class="w-px px-4 py-2 font-semibold">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (registro of seccion.registros; track registro.periodoDesde) {
+                <tr
+                  class="border-b border-outline-variant transition-colors duration-[120ms] last:border-b-0 hover:bg-surface-low"
+                >
+                  <td class="px-4 py-2 wrap-anywhere whitespace-pre-line">{{ registro.texto }}</td>
+                  <td class="px-4 py-2">
+                    {{ meses(registro.periodoDesde, registro.periodoHasta) }}
+                    @if (registro.vigente) {
+                      <span class="insignia bg-success-container text-on-success-container"
+                        >Vigente</span
+                      >
+                    }
+                  </td>
+                  <td class="px-4 py-2 whitespace-nowrap">
+                    <button
+                      type="button"
+                      class="boton"
+                      [attr.aria-label]="'Corregir: ' + nombre(registro)"
+                      (click)="abrirFormulario(seccion.tipo, registro)"
+                    >
+                      Corregir
+                    </button>
+                    <button
+                      type="button"
+                      class="boton ml-2 text-error"
+                      [attr.aria-label]="'Eliminar: ' + nombre(registro)"
+                      (click)="pedirConfirmacion(registro)"
+                    >
+                      Eliminar
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  }
+}
+
+@if (enEdicion(); as edicion) {
+  <app-registro-dialogo
+    [urlDelServicio]="url()"
+    [tipo]="edicion.tipo"
+    [registro]="edicion.registro"
+    (guardado)="
+      actualizar(
+        edicion.tipo === 'descripciones'
+          ? 'Se guardó la descripción.'
+          : 'Se guardó la orden de compra.'
+      )
+    "
+    (cerrado)="enEdicion.set(null)"
+  />
+}
+
+@if (aEliminar(); as registro) {
+  <app-confirmar-eliminacion
+    [nombre]="nombre(registro)"
+    [boton]="registro.tipo === 'descripciones' ? 'Eliminar descripción' : 'Eliminar orden'"
+    [eliminar]="eliminar"
+    (eliminada)="actualizar('Se eliminó «' + nombre(registro) + '».')"
+    (cerrada)="aEliminar.set(null)"
+  >
+    Los comprobantes ya generados conservan su texto. No cambia ningún saldo. Esta acción no se
+    puede deshacer.
+  </app-confirmar-eliminacion>
+}

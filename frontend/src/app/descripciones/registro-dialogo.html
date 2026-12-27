@@ -1,0 +1,88 @@
+<dialog
+  #dialogo
+  class="dialogo"
+  aria-labelledby="titulo-registro"
+  (cancel)="cancelar($event)"
+  (close)="cerrado.emit()"
+>
+  <h1 id="titulo-registro" class="text-xl font-semibold">{{ titulo() }}</h1>
+
+  <form [formRoot]="formulario" class="mt-4 grid gap-4">
+    @let errorTexto = mensaje(formulario.texto);
+    <div>
+      <label for="texto" class="font-semibold">{{ esOrden() ? 'Número' : 'Descripción' }}</label>
+      @if (esOrden()) {
+        <input
+          id="texto"
+          class="campo mt-1"
+          autocomplete="off"
+          autofocus
+          [formField]="formulario.texto"
+          [attr.aria-invalid]="!!errorTexto"
+          [attr.aria-describedby]="errorTexto ? 'error-texto' : null"
+        />
+      } @else {
+        <textarea
+          id="texto"
+          class="campo mt-1"
+          rows="4"
+          autofocus
+          [formField]="formulario.texto"
+          [attr.aria-invalid]="!!errorTexto"
+          [attr.aria-describedby]="errorTexto ? 'error-texto' : null"
+        ></textarea>
+      }
+      @if (errorTexto) {
+        <p id="error-texto" role="alert" class="mt-1 text-error">{{ errorTexto }}</p>
+      }
+    </div>
+
+    @let errorDesde = mensaje(formulario.periodoDesde);
+    <div class="grid grid-cols-2 gap-3">
+      <div>
+        <label for="desde" class="font-semibold">Primer mes</label>
+        <input
+          id="desde"
+          type="month"
+          class="campo mt-1"
+          [formField]="formulario.periodoDesde"
+          [attr.aria-invalid]="!!errorDesde"
+          [attr.aria-describedby]="errorDesde ? 'ayuda-meses error-desde' : 'ayuda-meses'"
+        />
+        @if (errorDesde) {
+          <p id="error-desde" role="alert" class="mt-1 text-error">{{ errorDesde }}</p>
+        }
+      </div>
+      @if (esOrden()) {
+        <div>
+          <label for="hasta" class="font-semibold">Último mes (opcional)</label>
+          <input
+            id="hasta"
+            type="month"
+            class="campo mt-1"
+            aria-describedby="ayuda-meses"
+            [formField]="formulario.periodoHasta"
+          />
+        </div>
+      }
+      <p id="ayuda-meses" class="col-span-2 text-on-surface-variant">
+        {{
+          esOrden()
+            ? 'Se usa hasta su último mes o hasta que empiece otra orden.'
+            : 'Se usa hasta que empiece otra descripción.'
+        }}
+      </p>
+    </div>
+
+    @if (error()) {
+      <p role="alert" class="mensaje-error">{{ error() }}</p>
+    }
+
+    <div class="flex justify-end gap-3">
+      <button type="button" class="boton" (click)="cancelar($event)">Cancelar</button>
+      <button type="submit" class="boton boton-primario" [disabled]="formulario().submitting()">
+        {{ formulario().submitting() ? 'Guardando…' : 'Guardar' }}
+      </button>
+    </div>
+  </form>
+</dialog>

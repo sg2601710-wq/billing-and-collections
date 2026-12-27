@@ -2,16 +2,10 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ConfirmarEliminacion } from '../confirmar-eliminacion';
 import { EmpresasApi } from '../empresas/empresas-api';
+import { meses } from '../formato';
 import { mensajeDeError } from '../mensaje-de-error';
 import { ServicioDialogo } from './servicio-dialogo';
-import { Servicio, ServiciosApi, Vigencia } from './servicios-api';
-
-function mes(periodo: string): string {
-  return new Date(`${periodo}-01T00:00`).toLocaleDateString('es-AR', {
-    month: 'long',
-    year: 'numeric',
-  });
-}
+import { Servicio, ServiciosApi } from './servicios-api';
 
 @Component({
   selector: 'app-servicios',
@@ -39,6 +33,7 @@ export class Servicios {
       : [],
   );
 
+  protected readonly meses = meses;
   protected readonly aviso = signal('');
   /** Servicio del formulario abierto, «nuevo» para un alta o null si está cerrado. */
   protected readonly enEdicion = signal<Servicio | 'nuevo' | null>(null);
@@ -63,14 +58,5 @@ export class Servicios {
   protected volverAIntentar(): void {
     this.empresas.reload();
     this.listado.reload();
-  }
-
-  protected meses({ periodoDesde, periodoHasta }: Vigencia): string {
-    if (!periodoDesde) {
-      return '';
-    }
-    return periodoHasta
-      ? `De ${mes(periodoDesde)} a ${mes(periodoHasta)}`
-      : `Desde ${mes(periodoDesde)}`;
   }
 }

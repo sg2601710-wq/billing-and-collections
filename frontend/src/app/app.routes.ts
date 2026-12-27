@@ -17,4 +17,10 @@ export const routes: Routes = [
     title: 'Honorarios · Sistema de Facturación',
     loadComponent: () => import('./honorarios/honorarios').then((m) => m.Honorarios),
   },
+  {
+    path: 'empresas/:empresaId/servicios/:servicioId/descripciones-y-ordenes',
+    title: 'Descripciones y órdenes · Sistema de Facturación',
+    loadComponent: () =>
+      import('./descripciones/descripciones-y-ordenes').then((m) => m.DescripcionesYOrdenes),
+  },
 ];

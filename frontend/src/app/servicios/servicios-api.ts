@@ -15,11 +15,26 @@ export interface DatosDeServicio {
   vigencias: Vigencia[];
 }
 
-export interface Servicio extends DatosDeServicio {
-  id: number;
+export interface Descripcion {
+  texto: string;
+  periodoDesde: string;
+  vigente: boolean;
 }
 
-function url(empresaId: string): string {
+export interface OrdenDeCompra {
+  numero: string;
+  periodoDesde: string;
+  periodoHasta: string | null;
+  vigente: boolean;
+}
+
+export interface Servicio extends DatosDeServicio {
+  id: number;
+  descripciones: Descripcion[];
+  ordenesDeCompra: OrdenDeCompra[];
+}
+
+export function urlDeServicios(empresaId: string): string {
   return `/api/empresas/${empresaId}/servicios`;
 }
 
@@ -29,19 +44,24 @@ export class ServiciosApi {
 
   /** Se llama al crear el componente, que es dueño del listado. */
   listar(empresaId: () => string): HttpResourceRef<Servicio[] | undefined> {
-    return httpResource<Servicio[]>(() => url(empresaId()));
+    return httpResource<Servicio[]>(() => urlDeServicios(empresaId()));
+  }
+
+  /** Se llama al crear el componente, que es dueño del servicio. */
+  consultar(url: () => string): HttpResourceRef<Servicio | undefined> {
+    return httpResource<Servicio>(() => url());
   }
 
   /** Registra el servicio, o lo modifica si se indica su id. */
   guardar(empresaId: string, id: number | undefined, datos: DatosDeServicio): Promise<Servicio> {
     return firstValueFrom(
       id === undefined
-        ? this.http.post<Servicio>(url(empresaId), datos)
-        : this.http.put<Servicio>(`${url(empresaId)}/${id}`, datos),
+        ? this.http.post<Servicio>(urlDeServicios(empresaId), datos)
+        : this.http.put<Servicio>(`${urlDeServicios(empresaId)}/${id}`, datos),
     );
   }
 
   async eliminar(empresaId: string, id: number): Promise<void> {
-    await firstValueFrom(this.http.delete(`${url(empresaId)}/${id}`));
+    await firstValueFrom(this.http.delete(`${urlDeServicios(empresaId)}/${id}`));
   }
 }

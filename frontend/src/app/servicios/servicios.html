@@ -69,7 +69,7 @@
                   }
                   ·
                   @if (vigencia.periodoDesde) {
-                    {{ meses(vigencia) }}
+                    {{ meses(vigencia.periodoDesde, vigencia.periodoHasta) }}
                   } @else {
                     <span class="insignia bg-warning-container text-on-warning-container"
                       >Falta el primer mes</span
@@ -93,6 +93,18 @@
                   [routerLink]="['/empresas', empresaId(), 'servicios', servicio.id, 'honorarios']"
                   [attr.aria-label]="'Honorarios de ' + servicio.nombre"
                   >Honorarios</a
+                >
+                <a
+                  class="boton mr-2"
+                  [routerLink]="[
+                    '/empresas',
+                    empresaId(),
+                    'servicios',
+                    servicio.id,
+                    'descripciones-y-ordenes',
+                  ]"
+                  [attr.aria-label]="'Descripciones y órdenes de ' + servicio.nombre"
+                  >Descripciones y órdenes</a
                 >
               }
               <button

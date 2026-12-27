@@ -31,6 +31,19 @@ export function fechaCorta(iso: string): string {
   return iso.split('-').reverse().join('/');
 }
 
+/** «2026-05» → «mayo de 2026». */
+export function mes(periodo: string): string {
+  return new Date(`${periodo}-01T00:00`).toLocaleDateString('es-AR', {
+    month: 'long',
+    year: 'numeric',
+  });
+}
+
+/** «De mayo de 2026 a julio de 2026», o «Desde mayo de 2026» si no tiene último mes. */
+export function meses(desde: string, hasta: string | null): string {
+  return hasta ? `De ${mes(desde)} a ${mes(hasta)}` : `Desde ${mes(desde)}`;
+}
+
 /** Fecha local de hoy, con formato 2026-05-01. */
 export function hoy(): string {
   const ahora = new Date();
