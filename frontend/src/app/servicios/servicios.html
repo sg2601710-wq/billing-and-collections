@@ -1,0 +1,135 @@
+<a routerLink="/empresas" class="font-semibold text-primary underline">Volver a empresas</a>
+
+<header class="mt-2 flex items-center justify-between gap-4">
+  <h1 class="text-[1.75rem]/[2.125rem] font-bold tracking-tight wrap-anywhere">
+    Servicios{{ empresa() ? ' de ' + empresa()!.nombre : '' }}
+  </h1>
+  @if (listado.hasValue() && empresa()) {
+    <button type="button" class="boton boton-primario shrink-0" (click)="abrirFormulario('nuevo')">
+      Agregar servicio
+    </button>
+  }
+</header>
+
+<div role="status">
+  @if (aviso()) {
+    <p class="mt-4 rounded-sm bg-success-container px-4 py-3 text-on-success-container">
+      {{ aviso() }}
+    </p>
+  }
+</div>
+
+@if (error()) {
+  <div role="alert" class="mensaje-error mt-4 flex items-center justify-between gap-4">
+    <p>{{ mensaje() }}</p>
+    <button type="button" class="boton shrink-0" (click)="volverAIntentar()">
+      Volver a intentar
+    </button>
+  </div>
+} @else if (!listado.hasValue() || !empresa()) {
+  <p role="status" class="mt-6">Cargando servicios…</p>
+} @else if (todos().length === 0) {
+  <div class="mt-6 border border-outline-variant bg-surface-lowest p-6">
+    <h2 class="text-xl font-semibold">Todavía no hay servicios</h2>
+    <p class="mt-1">Agregá el primero para indicar qué se le factura a esta empresa.</p>
+  </div>
+} @else {
+  <div class="mt-6 rounded-sm border border-outline-variant bg-surface-lowest">
+    <table class="w-full text-left">
+      <caption class="sr-only">
+        Servicios de la empresa
+      </caption>
+      <thead class="bg-surface-low">
+        <tr class="border-b border-outline-variant">
+          <th scope="col" class="px-4 py-2 font-semibold">Nombre</th>
+          <th scope="col" class="px-4 py-2 font-semibold">Meses en que se factura</th>
+          <th scope="col" class="px-4 py-2 font-semibold">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (servicio of todos(); track servicio.id) {
+          <tr
+            class="border-b border-outline-variant transition-colors duration-[120ms] last:border-b-0 hover:bg-surface-low"
+          >
+            <th scope="row" class="px-4 py-2 font-semibold wrap-anywhere">
+              {{ servicio.nombre }}
+              @if (servicio.esEventual) {
+                <span class="insignia ml-2 bg-surface-high">Eventual</span>
+              }
+            </th>
+            <td class="px-4 py-2">
+              @for (vigencia of servicio.vigencias; track $index) {
+                <div class="py-0.5">
+                  @if (vigencia.tipoComprobante) {
+                    {{ vigencia.tipoComprobante === 'FACTURA' ? 'Factura' : 'Recibo' }}
+                  } @else {
+                    <span class="insignia bg-warning-container text-on-warning-container"
+                      >Falta el comprobante</span
+                    >
+                  }
+                  ·
+                  @if (vigencia.periodoDesde) {
+                    {{ meses(vigencia) }}
+                  } @else {
+                    <span class="insignia bg-warning-container text-on-warning-container"
+                      >Falta el primer mes</span
+                    >
+                  }
+                </div>
+              } @empty {
+                @if (servicio.esEventual) {
+                  <span class="text-on-surface-variant">Trabajo puntual</span>
+                } @else {
+                  <span class="insignia bg-warning-container text-on-warning-container"
+                    >Faltan los meses y el comprobante</span
+                  >
+                }
+              }
+            </td>
+            <td class="px-4 py-2 whitespace-nowrap">
+              <button
+                type="button"
+                class="boton"
+                [attr.aria-label]="'Modificar ' + servicio.nombre"
+                (click)="abrirFormulario(servicio)"
+              >
+                Modificar
+              </button>
+              <button
+                type="button"
+                class="boton ml-2 text-error"
+                [attr.aria-label]="'Eliminar ' + servicio.nombre"
+                (click)="pedirConfirmacion(servicio)"
+              >
+                Eliminar
+              </button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}
+
+@if (enEdicion(); as servicio) {
+  <app-servicio-dialogo
+    [empresaId]="empresaId()"
+    [empresaEventual]="empresa()!.esEventual"
+    [servicio]="servicio === 'nuevo' ? undefined : servicio"
+    (guardado)="actualizar('Se guardó «' + $event.nombre + '».')"
+    (cerrado)="enEdicion.set(null)"
+  />
+}
+
+@if (aEliminar(); as servicio) {
+  <app-confirmar-eliminacion
+    [nombre]="servicio.nombre"
+    boton="Eliminar servicio"
+    [eliminar]="eliminar"
+    (eliminada)="actualizar('Se eliminó «' + servicio.nombre + '».')"
+    (cerrada)="aEliminar.set(null)"
+  >
+    Se borra el servicio con sus meses, honorarios, órdenes de compra y descripciones. No cambia
+    ningún saldo. Esta acción no se puede deshacer.
+  </app-confirmar-eliminacion>
+}

@@ -88,6 +88,12 @@
                 }
               </td>
               <td class="px-4 py-2 whitespace-nowrap">
+                <a
+                  class="boton mr-2"
+                  [routerLink]="['/empresas', empresa.id, 'servicios']"
+                  [attr.aria-label]="'Servicios de ' + empresa.nombre"
+                  >Servicios</a
+                >
                 <button
                   type="button"
                   class="boton"
@@ -123,33 +129,14 @@
   />
 }
 
-<dialog
-  #confirmacion
-  class="dialogo"
-  aria-labelledby="titulo-eliminar"
-  aria-describedby="detalle-eliminar"
-  (close)="aEliminar.set(null)"
->
-  @if (aEliminar(); as empresa) {
-    <h1 id="titulo-eliminar" class="text-xl font-semibold wrap-anywhere">
-      ¿Eliminar «{{ empresa.nombre }}»?
-    </h1>
-    <p id="detalle-eliminar" class="mt-2">
-      Se borran sus datos y sus correos. No cambia ningún saldo. Esta acción no se puede deshacer.
-    </p>
-    @if (errorAlEliminar()) {
-      <p role="alert" class="mensaje-error mt-4">{{ errorAlEliminar() }}</p>
-    }
-    <div class="mt-6 flex justify-end gap-3">
-      <button type="button" class="boton" autofocus (click)="confirmacion.close()">Cancelar</button>
-      <button
-        type="button"
-        class="boton boton-peligro"
-        [disabled]="eliminando()"
-        (click)="eliminar(empresa)"
-      >
-        {{ eliminando() ? 'Eliminando…' : 'Eliminar empresa' }}
-      </button>
-    </div>
-  }
-</dialog>
+@if (aEliminar(); as empresa) {
+  <app-confirmar-eliminacion
+    [nombre]="empresa.nombre"
+    boton="Eliminar empresa"
+    [eliminar]="eliminar"
+    (eliminada)="aviso.set('Se eliminó «' + empresa.nombre + '».')"
+    (cerrada)="aEliminar.set(null)"
+  >
+    Se borran sus datos y sus correos. No cambia ningún saldo. Esta acción no se puede deshacer.
+  </app-confirmar-eliminacion>
+}

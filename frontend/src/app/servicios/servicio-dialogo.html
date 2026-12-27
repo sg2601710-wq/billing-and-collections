@@ -1,0 +1,133 @@
+<dialog
+  #dialogo
+  class="dialogo"
+  aria-labelledby="titulo-servicio"
+  (cancel)="cancelar($event)"
+  (close)="cerrado.emit()"
+>
+  <h1 id="titulo-servicio" class="text-xl font-semibold">
+    {{ servicio() ? 'Modificar servicio' : 'Agregar servicio' }}
+  </h1>
+
+  <form [formRoot]="formulario" class="mt-4 grid gap-4">
+    @let nombre = formulario.nombre();
+    @let nombreConError = nombre.touched() && nombre.invalid();
+    <div>
+      <label for="nombre" class="font-semibold">Nombre (obligatorio)</label>
+      <input
+        id="nombre"
+        class="campo mt-1"
+        autocomplete="off"
+        autofocus
+        [formField]="formulario.nombre"
+        [attr.aria-invalid]="nombreConError"
+        [attr.aria-describedby]="nombreConError ? 'error-nombre' : null"
+      />
+      @if (nombreConError) {
+        <p id="error-nombre" role="alert" class="mt-1 text-error">
+          {{ nombre.errors()[0].message }}
+        </p>
+      }
+    </div>
+
+    @if (soloEventual()) {
+      <p>Es un trabajo eventual, porque la empresa es eventual.</p>
+    } @else {
+      <div class="flex items-start gap-3">
+        <input
+          id="eventual"
+          type="checkbox"
+          class="mt-1 size-4 accent-primary"
+          aria-describedby="ayuda-eventual"
+          [formField]="formulario.esEventual"
+        />
+        <div>
+          <label for="eventual" class="font-semibold">Es eventual</label>
+          <p id="ayuda-eventual" class="text-on-surface-variant">
+            Trabajo puntual, que no se factura todos los meses.
+          </p>
+        </div>
+      </div>
+    }
+
+    @if (borraPeriodos()) {
+      <p role="status" class="rounded-sm bg-warning-container px-4 py-3 text-on-warning-container">
+        Al guardar se van a borrar los períodos que tenía cargados.
+      </p>
+    }
+
+    @if (!formulario.esEventual().value()) {
+      <fieldset aria-describedby="ayuda-periodos">
+        <legend class="font-semibold">Meses en que se factura</legend>
+        <p id="ayuda-periodos" class="text-on-surface-variant">
+          Podés completarlos después. Si el servicio se suspende, indicá el último mes; cuando se
+          retome, agregá otro período.
+        </p>
+        @for (periodo of formulario.periodos; track $index) {
+          <div
+            role="group"
+            [attr.aria-label]="'Período ' + ($index + 1)"
+            class="mt-3 grid grid-cols-2 gap-3 rounded-sm border border-outline-variant p-3"
+          >
+            <div class="col-span-2 flex items-end gap-3">
+              <div class="flex-1">
+                <label [for]="'tipo-' + $index" class="font-semibold">Comprobante mensual</label>
+                <select
+                  [id]="'tipo-' + $index"
+                  class="campo mt-1"
+                  [formField]="periodo.tipoComprobante"
+                >
+                  <option value="">Sin definir</option>
+                  <option value="FACTURA">Factura</option>
+                  <option value="RECIBO">Recibo</option>
+                </select>
+              </div>
+              @if ($count > 1) {
+                <button
+                  type="button"
+                  class="boton"
+                  [attr.aria-label]="'Quitar período ' + ($index + 1)"
+                  (click)="quitarPeriodo($index)"
+                >
+                  Quitar
+                </button>
+              }
+            </div>
+            <div>
+              <label [for]="'desde-' + $index" class="font-semibold">Primer mes</label>
+              <input
+                [id]="'desde-' + $index"
+                type="month"
+                class="campo mt-1"
+                [formField]="periodo.periodoDesde"
+              />
+            </div>
+            <div>
+              <label [for]="'hasta-' + $index" class="font-semibold">Último mes</label>
+              <input
+                [id]="'hasta-' + $index"
+                type="month"
+                class="campo mt-1"
+                [formField]="periodo.periodoHasta"
+              />
+            </div>
+          </div>
+        }
+        <button type="button" class="boton mt-3" (click)="agregarPeriodo()">
+          Agregar otro período
+        </button>
+      </fieldset>
+    }
+
+    @if (error()) {
+      <p role="alert" class="mensaje-error">{{ error() }}</p>
+    }
+
+    <div class="flex justify-end gap-3">
+      <button type="button" class="boton" (click)="cancelar($event)">Cancelar</button>
+      <button type="submit" class="boton boton-primario" [disabled]="formulario().submitting()">
+        {{ formulario().submitting() ? 'Guardando…' : 'Guardar servicio' }}
+      </button>
+    </div>
+  </form>
+</dialog>

@@ -1,13 +1,6 @@
-import {
-  afterNextRender,
-  Component,
-  computed,
-  ElementRef,
-  inject,
-  Injector,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { ConfirmarEliminacion } from '../confirmar-eliminacion';
 import { mensajeDeError } from '../mensaje-de-error';
 import { EmpresaDialogo } from './empresa-dialogo';
 import { Empresa, EmpresasApi } from './empresas-api';
@@ -18,13 +11,11 @@ function sinTildes(texto: string): string {
 
 @Component({
   selector: 'app-empresas',
-  imports: [EmpresaDialogo],
+  imports: [ConfirmarEliminacion, EmpresaDialogo, RouterLink],
   templateUrl: './empresas.html',
 })
 export class Empresas {
   private readonly api = inject(EmpresasApi);
-  private readonly injector = inject(Injector);
-  private readonly confirmacion = viewChild.required<ElementRef<HTMLDialogElement>>('confirmacion');
 
   protected readonly listado = this.api.empresas;
   protected readonly errorDeCarga = computed(() => mensajeDeError(this.listado.error()));
@@ -50,8 +41,7 @@ export class Empresas {
   protected readonly enEdicion = signal<Empresa | 'nueva' | null>(null);
 
   protected readonly aEliminar = signal<Empresa | null>(null);
-  protected readonly eliminando = signal(false);
-  protected readonly errorAlEliminar = signal('');
+  protected readonly eliminar = () => this.api.eliminar(this.aEliminar()!.id);
 
   protected abrirFormulario(empresa: Empresa | 'nueva'): void {
     this.aviso.set('');
@@ -60,25 +50,6 @@ export class Empresas {
 
   protected pedirConfirmacion(empresa: Empresa): void {
     this.aviso.set('');
-    this.errorAlEliminar.set('');
     this.aEliminar.set(empresa);
-    // Se abre con el contenido ya dibujado, para que el foco quede en «Cancelar».
-    afterNextRender(() => this.confirmacion().nativeElement.showModal(), {
-      injector: this.injector,
-    });
-  }
-
-  protected async eliminar(empresa: Empresa): Promise<void> {
-    this.eliminando.set(true);
-    this.errorAlEliminar.set('');
-    try {
-      await this.api.eliminar(empresa.id);
-      this.confirmacion().nativeElement.close();
-      this.aviso.set(`Se eliminó «${empresa.nombre}».`);
-    } catch (error) {
-      this.errorAlEliminar.set(mensajeDeError(error));
-    } finally {
-      this.eliminando.set(false);
-    }
   }
 }
