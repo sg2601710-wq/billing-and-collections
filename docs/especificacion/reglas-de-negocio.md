@@ -24,7 +24,7 @@ Una empresa puede tener varios establecimientos con el mismo CUIT. NORTE y SUR c
 
 #### RN-004 — Periodicidad de los servicios permanentes
 
-Por cada servicio permanente corresponde emitir un comprobante mensual del tipo acordado. La emisión es independiente del cobro.
+Por cada servicio permanente corresponde emitir un comprobante mensual de cada tipo acordado: factura, recibo o ambos. La emisión es independiente del cobro.
 
 <a id="rn-070"></a>
 
@@ -42,7 +42,7 @@ Para distintos servicios permanentes del mismo establecimiento pueden emitirse f
 
 #### RN-072 — Significado del tipo fijo
 
-El tipo describe el comprobante que corresponde generar todos los meses por el servicio. «Fija recibo» supone un recibo mensual.
+El tipo describe el comprobante que corresponde generar todos los meses por el servicio. «Fija recibo» supone un recibo mensual. Un mismo servicio puede llevar factura y recibo en el mismo mes, cada uno con su propio honorario.
 
 <a id="rn-080"></a>
 
@@ -194,7 +194,7 @@ La generación se inicia manualmente mediante «Generar facturas». Incluye tant
 
 #### RN-074 — Generación solo de faltantes
 
-Por cada servicio y período solo se genera el comprobante faltante. Si el recibo de abril ya existe, otra generación de abril lo conserva.
+Por cada servicio, tipo y período solo se genera el comprobante faltante. Si el recibo de abril ya existe, otra generación de abril lo conserva. Si el servicio también lleva factura y falta la de abril, se genera solo la factura.
 
 <a id="rn-075"></a>
 
@@ -432,7 +432,7 @@ Un aumento acordado para NORTE puede aplicarse sin cambiar el honorario de SUR, 
 
 #### RN-038 — Ajuste independiente por servicio
 
-Dentro de un mismo establecimiento podés actualizar un servicio sin modificar los honorarios de los demás.
+Dentro de un mismo establecimiento podés actualizar un servicio sin modificar los honorarios de los demás. Si un servicio lleva factura y recibo, cada uno se actualiza por separado.
 
 <a id="rn-039"></a>
 
@@ -456,7 +456,7 @@ El mes del servicio determina el honorario. Una factura de marzo emitida en abri
 
 #### RN-042 — Segunda carga del mismo ajuste
 
-Otra carga para el mismo servicio y mes corrige y reemplaza la anterior. No se acumulan dos aumentos para ese período.
+Otra carga para el mismo servicio, tipo de comprobante y mes corrige y reemplaza la anterior. No se acumulan dos aumentos para ese período.
 
 <a id="rn-043"></a>
 

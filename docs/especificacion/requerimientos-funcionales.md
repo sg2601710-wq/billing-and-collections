@@ -22,7 +22,7 @@ Cada establecimiento tiene su propio registro. «GRUPO ANDINO NORTE» y «GRUPO 
 
 ### RF-002 · Definir los períodos de un servicio permanente
 
-Se puede guardar el servicio sin tipo o primer mes facturable. Sin primer mes no genera pendientes ni aviso por esa omisión. Si en julio se indica mayo como inicio, aparecen mayo, junio y julio cuando corresponda. Al comenzar a usar el sistema se elige desde qué mes gestionar cada servicio sin incorporar deuda histórica.
+Se puede guardar el servicio sin tipo o primer mes facturable. Un servicio puede llevar factura y recibo en el mismo mes, con un período para cada tipo. Dos períodos del mismo tipo no pueden compartir meses. Sin primer mes no genera pendientes ni aviso por esa omisión. Si en julio se indica mayo como inicio, aparecen mayo, junio y julio cuando corresponda. Al comenzar a usar el sistema se elige desde qué mes gestionar cada servicio sin incorporar deuda histórica.
 
 Para finalizar alcanza con indicar el último mes facturable. Si existe un comprobante local de un mes posterior, se avisa y se conserva hasta que la persona decida eliminarlo. La reanudación se confirma manualmente por su mes efectivo, que se puede corregir. Si el regreso se corrige de mayo a junio y mayo estuvo suspendido por completo sin comprobante generado, mayo desaparece del recordatorio.
 
@@ -52,10 +52,10 @@ La persona usuaria puede cambiar manualmente la clasificación. Un registro pued
 
 ### RF-006 · Generar comprobantes mensuales
 
-«Generar comprobante» crea registros locales de facturas y recibos fijos. Permite generar todos los faltantes, un período o una selección de varios períodos. Conserva los existentes. Cada comprobante mantiene su servicio, período y fecha editable. Con ajustes pendientes, se revisa del mes más antiguo al más reciente y se decide por servicio y mes si actualizar, mantener el honorario o saltear el comprobante. Se puede seguir con los demás.
+«Generar comprobante» crea registros locales de facturas y recibos fijos. Permite generar todos los faltantes, un período o una selección de varios períodos. Conserva los existentes. Cada comprobante mantiene su servicio, período y fecha editable. Con ajustes pendientes, se revisa del mes más antiguo al más reciente y se decide por servicio, tipo y mes si actualizar, mantener el honorario o saltear el comprobante. Se puede seguir con los demás.
 
 - Con suspensión parcial, el pendiente se muestra pero su generación es manual. Se puede quitar y restaurar el recordatorio. Con suspensión total se puede completar o eliminar el registro ya generado.
-- Cada servicio y período tiene su propio pendiente. Una factura reasignada a un servicio «fija recibo» no cubre el recibo del mes. Se advierte antes de confirmar. Rige también en sentido inverso.
+- Cada servicio, tipo y período tiene su propio pendiente. Si el servicio lleva factura y recibo, generar uno no cubre el otro. Una factura reasignada a un servicio «fija recibo» no cubre el recibo del mes. Se advierte antes de confirmar. Rige también en sentido inverso.
 - Si el primer y último mes facturable coinciden y la prestación fue parcial, se propone el honorario completo, editable solo para ese comprobante.
 - El nombre y CUIT se toman de «Empresas». Antes de la emisión reflejan sus correcciones. Al cargar el número de ARCA o asignar el número propio de recibo se conservan los datos de ese momento. Un CUIT vacío se completa al cargarlo en la empresa. Si esto completa varios comprobantes, el aviso identifica cada uno por tipo y número.
 - La descripción es obligatoria tanto en facturas como en recibos. Se pueden guardar datos parciales. Al guardar el último obligatorio, el comprobante queda completo. Facturas y recibos tienen numeraciones independientes. Se bloquean duplicados dentro de cada tipo.
@@ -105,7 +105,9 @@ Se pueden eliminar incluso depositados o entregados. Se restituyen los saldos a�
 
 ### RF-012 · Registrar ajustes de honorarios
 
-Se admiten porcentaje o importe manual para ajustes previstos y fuera de fecha. Antes de guardar se muestran el valor anterior y el nuevo con precisión completa. Reemplazar un ajuste del mismo servicio y mes requiere aviso. Cancelar conserva la entrada previa y su fecha. Una corrección recalcula aumentos porcentuales posteriores y conserva los importes manuales. La próxima fecha de ajuste es opcional.
+Se admiten porcentaje o importe manual para ajustes previstos y fuera de fecha. Antes de guardar se muestran el valor anterior y el nuevo con precisión completa. Reemplazar un ajuste del mismo servicio, tipo y mes requiere aviso. Cancelar conserva la entrada previa y su fecha. Una corrección recalcula aumentos porcentuales posteriores y conserva los importes manuales. La próxima fecha de ajuste es opcional.
+
+La factura y el recibo de un servicio tienen historiales de honorarios separados. El honorario de la factura es neto y el del recibo es el total. La próxima fecha de ajuste es una sola por servicio y queda cumplida cuando todos los tipos que se facturan tienen un honorario vigente desde ese mes o uno posterior. No se admite una próxima fecha en un mes ya cubierto por esos honorarios.
 
 **Reglas:** RN-034 a RN-049 y RN-144 a RN-147.
 

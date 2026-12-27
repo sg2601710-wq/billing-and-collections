@@ -79,6 +79,7 @@ Table vigencia_servicio {
 Table historico_honorario {
   id integer [pk, increment]
   servicio_id integer [not null, ref: > servicio.id]
+  tipo_comprobante text [not null, note: 'RECIBO | FACTURA. Cada tipo tiene su propio historial']
   fecha_desde text [not null]
   fecha_hasta text
   monto text [not null]
@@ -86,7 +87,7 @@ Table historico_honorario {
   fecha_registro text [not null]
 
   indexes {
-    (servicio_id, `substr(fecha_desde, 1, 7)`) [unique, note: 'Un ajuste por servicio y mes (RN-042)']
+    (servicio_id, tipo_comprobante, `substr(fecha_desde, 1, 7)`) [unique, note: 'Un ajuste por servicio, tipo y mes (RN-042)']
   }
 }
 
