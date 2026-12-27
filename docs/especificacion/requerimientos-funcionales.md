@@ -32,6 +32,8 @@ Para finalizar alcanza con indicar el último mes facturable. Si existe un compr
 
 Una empresa figura como «Incompleta» si falta CUIT, clasificación o ambos. El listado indica qué falta y permite filtrar las incompletas. Una empresa puede registrarse antes de cargar servicios. Una empresa exclusivamente eventual puede clasificarse como «eventual».
 
+Una empresa eventual solo admite trabajos eventuales nuevos. Para clasificarla como eventual, sus servicios permanentes deben tener indicado el último mes facturable, y se conservan como historial. Si alguno no lo tiene, se bloquea el cambio y se indica cuál es.
+
 **Reglas:** RN-001, RN-013, RN-070 a RN-072, RN-099 y RN-102.
 
 ### RF-004 · Registrar trabajos eventuales
