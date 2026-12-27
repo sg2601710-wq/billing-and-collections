@@ -3,7 +3,10 @@ package com.facturacion.backend.dominio;
 import java.time.YearMonth;
 import lombok.Getter;
 
-/** Texto que llevan los comprobantes del servicio desde un mes, hasta que empieza a regir otro. */
+/**
+ * Texto que reemplaza al nombre del servicio en la descripción de sus comprobantes desde un mes, hasta que empieza a
+ * regir otro. No incluye el período ni la orden de compra, que cambian en cada comprobante.
+ */
 @Getter
 public class DescripcionHabitual {
 

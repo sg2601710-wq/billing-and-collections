@@ -8,12 +8,19 @@ final class Fechas {
 
 	private static final DateTimeFormatter MES = DateTimeFormatter.ofPattern("MMMM 'de' yyyy", Locale.of("es", "AR"));
 
+	private static final DateTimeFormatter PERIODO = DateTimeFormatter.ofPattern("MM/yyyy");
+
 	private Fechas() {
 	}
 
 	/** Por ejemplo, «agosto de 2026». */
 	static String enPalabras(YearMonth mes) {
 		return mes.format(MES);
+	}
+
+	/** Por ejemplo, «08/2026». */
+	static String enNumeros(YearMonth mes) {
+		return mes.format(PERIODO);
 	}
 
 	/** Detecta años a medio escribir, como 0202. */

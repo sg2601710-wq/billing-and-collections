@@ -7,7 +7,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 /** Los importes van como texto, porque JavaScript perdería decimales al leerlos como números. */
@@ -21,15 +20,9 @@ record HonorariosResponse(String servicio, boolean esEventual, LocalDate proximo
 			boolean vigente) {
 	}
 
-	/** Lleva los tipos que usa el servicio o, si todavía no se definió ninguno, los dos. */
 	static HonorariosResponse de(Servicio servicio) {
-		List<TipoComprobante> usados = Arrays.stream(TipoComprobante.values())
-				.filter(tipo -> !servicio.honorariosDe(tipo).isEmpty()
-						|| servicio.getVigencias().stream().anyMatch(vigencia -> vigencia.getTipoComprobante() == tipo))
-				.toList();
-		List<TipoComprobante> tipos = usados.isEmpty() ? List.of(TipoComprobante.values()) : usados;
 		return new HonorariosResponse(servicio.getNombre(), servicio.isEsEventual(), servicio.getProximoAjuste(),
-				tipos.stream().map(tipo -> new Historial(tipo, honorarios(servicio, tipo))).toList());
+				servicio.tiposDeComprobante().stream().map(tipo -> new Historial(tipo, honorarios(servicio, tipo))).toList());
 	}
 
 	private static List<Honorario> honorarios(Servicio servicio, TipoComprobante tipo) {

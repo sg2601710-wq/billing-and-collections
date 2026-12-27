@@ -3,12 +3,17 @@ package com.facturacion.backend.adaptadores.in.web;
 import com.facturacion.backend.dominio.DescripcionHabitual;
 import com.facturacion.backend.dominio.OrdenDeCompra;
 import com.facturacion.backend.dominio.Servicio;
+import com.facturacion.backend.dominio.TipoComprobante;
 import java.time.YearMonth;
 import java.util.List;
 
 /** Las descripciones y las órdenes van de la más reciente a la más antigua. */
 record ServicioResponse(Long id, String nombre, boolean esEventual, List<VigenciaDTO> vigencias,
-		List<Descripcion> descripciones, List<Orden> ordenesDeCompra) {
+		List<Descripcion> descripciones, List<Orden> ordenesDeCompra, List<Ejemplo> ejemplos) {
+
+	/** Descripción completa con que saldría el comprobante de este mes. */
+	record Ejemplo(TipoComprobante tipoComprobante, String descripcion) {
+	}
 
 	record Descripcion(String texto, YearMonth periodoDesde, boolean vigente) {
 	}
@@ -28,6 +33,10 @@ record ServicioResponse(Long id, String nombre, boolean esEventual, List<Vigenci
 				servicio.getOrdenesDeCompra().reversed().stream()
 						.map(orden -> new Orden(orden.getNumero(), orden.getPeriodoDesde(), orden.getPeriodoHasta(),
 								orden == ordenVigente))
-						.toList());
+						.toList(),
+				servicio.isEsEventual() ? List.of()
+						: servicio.tiposDeComprobante().stream()
+								.map(tipo -> new Ejemplo(tipo, servicio.descripcionPara(tipo, YearMonth.now())))
+								.toList());
 	}
 }

@@ -3,6 +3,7 @@ package com.facturacion.backend.dominio;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -160,6 +161,15 @@ public class Servicio {
 				honorariosDe(tipo).stream().filter(honorario -> !honorario.mes().equals(mes)).toList());
 	}
 
+	/** Los que tienen vigencia u honorarios o, si todavía no se definió ninguno, los dos. */
+	public List<TipoComprobante> tiposDeComprobante() {
+		List<TipoComprobante> usados = Arrays.stream(TipoComprobante.values())
+				.filter(tipo -> !honorariosDe(tipo).isEmpty()
+						|| vigencias.stream().anyMatch(vigencia -> vigencia.getTipoComprobante() == tipo))
+				.toList();
+		return usados.isEmpty() ? List.of(TipoComprobante.values()) : usados;
+	}
+
 	/** Historial de la factura o del recibo, ordenado por fecha. */
 	public List<HistoricoHonorario> honorariosDe(TipoComprobante tipo) {
 		return historicoHonorarios.stream().filter(honorario -> honorario.getTipoComprobante() == tipo).toList();
@@ -199,9 +209,20 @@ public class Servicio {
 				.filter(descripcion -> !descripcion.getPeriodoDesde().equals(mes)).toList();
 	}
 
-	/** Descripción con que se factura ese mes (RN-116). */
+	/** Texto habitual que rige ese mes (RN-116). */
 	public Optional<DescripcionHabitual> descripcionDe(YearMonth mes) {
 		return ultimoHasta(mes, descripcionesHabituales, DescripcionHabitual::getPeriodoDesde);
+	}
+
+	/**
+	 * Descripción con que se genera el comprobante de ese mes: el texto habitual o, si no hay, el nombre del servicio,
+	 * seguido del período (RN-104) y, en las facturas, de la orden de compra (RN-108 y RN-111).
+	 */
+	public String descripcionPara(TipoComprobante tipo, YearMonth mes) {
+		String texto = descripcionDe(mes).map(DescripcionHabitual::getTexto).orElse(nombre);
+		String orden = tipo == TipoComprobante.FACTURA
+				? ordenDe(mes).map(vigente -> " según orden de compra " + vigente.getNumero()).orElse("") : "";
+		return texto + " correspondientes al período " + Fechas.enNumeros(mes) + orden;
 	}
 
 	/** Agrega la orden o, si se indica un mes, reemplaza la que empieza ese mes. */
