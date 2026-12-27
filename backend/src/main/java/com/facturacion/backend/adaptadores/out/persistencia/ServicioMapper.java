@@ -23,10 +23,13 @@ final class ServicioMapper {
 
 	static Servicio aDominio(ServicioEntity entidad, List<Comprobante> comprobantes) {
 		Servicio servicio = new Servicio(entidad.getNombre());
-		servicio.setEsEventual(entidad.isEsEventual());
+		if (entidad.isEsEventual()) {
+			servicio.hacerEventual();
+		} else {
+			servicio.hacerPermanente(convertir(entidad.getVigencias(), VigenciaServicioMapper::aDominio));
+		}
 		servicio.setProximoAjuste(entidad.getProximoAjuste());
 		servicio.setPeriodosSinRecordatorio(new ArrayList<>(entidad.getPeriodosSinRecordatorio()));
-		servicio.setVigencias(convertir(entidad.getVigencias(), VigenciaServicioMapper::aDominio));
 		servicio.setHistoricoHonorarios(convertir(entidad.getHistoricoHonorarios(), HistoricoHonorarioMapper::aDominio));
 		servicio.setOrdenesDeCompra(convertir(entidad.getOrdenesDeCompra(), OrdenDeCompraMapper::aDominio));
 		servicio.setDescripcionesHabituales(

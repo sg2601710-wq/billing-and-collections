@@ -52,6 +52,11 @@ public class Empresa {
 		this.emails = emails.stream().map(String::strip).distinct().toList();
 	}
 
+	/** Una empresa eventual solo tiene trabajos eventuales y servicios permanentes ya finalizados (RF-003). */
+	public boolean admite(Servicio servicio) {
+		return !esEventual || !servicio.sigueVigente();
+	}
+
 	/** Mismo nombre sin distinguir mayúsculas, y mismo CUIT o alguna de las dos sin CUIT (RF-001). */
 	public boolean seRepiteCon(Empresa otra) {
 		return nombre.equalsIgnoreCase(otra.nombre)

@@ -2,6 +2,7 @@ package com.facturacion.backend.aplicacion;
 
 import com.facturacion.backend.dominio.Empresa;
 import com.facturacion.backend.dominio.ReglaDeNegocioException;
+import com.facturacion.backend.dominio.Servicio;
 import com.facturacion.backend.puertos.in.GestionarEmpresas;
 import com.facturacion.backend.puertos.in.NoEncontradoException;
 import com.facturacion.backend.puertos.out.EmpresaRepository;
@@ -27,8 +28,14 @@ class EmpresaService implements GestionarEmpresas {
 
 	@Override
 	public void modificar(Long id, Empresa empresa) {
-		buscar(id);
+		Empresa actual = buscar(id);
 		verificarQueNoSeRepita(id, empresa);
+		for (Servicio servicio : actual.getServicios()) {
+			if (!empresa.admite(servicio)) {
+				throw new ReglaDeNegocioException("La empresa no puede ser eventual porque «" + servicio.getNombre()
+						+ "» se factura todos los meses. Indicá primero el último mes de ese servicio.");
+			}
+		}
 		empresas.actualizar(id, empresa);
 	}
 
