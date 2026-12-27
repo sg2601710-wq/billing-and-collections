@@ -1,0 +1,24 @@
+<div class="flex min-h-dvh">
+  <nav
+    aria-label="Principal"
+    class="sticky top-0 h-dvh w-60 shrink-0 border-r border-outline-variant bg-surface-low p-4"
+  >
+    <p class="px-3 py-2 font-titulo text-xl/6 font-semibold">Sistema de Facturación</p>
+    <ul class="mt-4">
+      <li>
+        <a
+          routerLink="/empresas"
+          routerLinkActive="bg-primary text-on-primary"
+          ariaCurrentWhenActive="page"
+          class="block rounded-sm px-3 py-2 font-semibold transition-colors duration-[120ms] not-aria-[current=page]:hover:bg-surface-high"
+          >Empresas</a
+        >
+      </li>
+    </ul>
+  </nav>
+  <main class="min-w-0 flex-1 p-7">
+    <div class="mx-auto max-w-[1120px]">
+      <router-outlet />
+    </div>
+  </main>
+</div>

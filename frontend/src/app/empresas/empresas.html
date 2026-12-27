@@ -1,0 +1,155 @@
+<header class="flex items-center justify-between gap-4">
+  <h1 class="text-[1.75rem]/[2.125rem] font-bold tracking-tight">Empresas</h1>
+  <button type="button" class="boton boton-primario" (click)="abrirFormulario('nueva')">
+    Agregar empresa
+  </button>
+</header>
+
+<div role="status">
+  @if (aviso()) {
+    <p class="mt-4 rounded-sm bg-success-container px-4 py-3 text-on-success-container">
+      {{ aviso() }}
+    </p>
+  }
+</div>
+
+@if (listado.error()) {
+  <div role="alert" class="mensaje-error mt-4 flex items-center justify-between gap-4">
+    <p>{{ errorDeCarga() }}</p>
+    <button type="button" class="boton shrink-0" (click)="listado.reload()">
+      Volver a intentar
+    </button>
+  </div>
+} @else if (!listado.hasValue()) {
+  <p role="status" class="mt-6">Cargando empresas…</p>
+} @else if (todas().length === 0) {
+  <div class="mt-6 border border-outline-variant bg-surface-lowest p-6">
+    <h2 class="text-xl font-semibold">Todavía no hay empresas</h2>
+    <p class="mt-1">Agregá la primera para empezar a cargar sus servicios y facturas.</p>
+  </div>
+} @else {
+  <search class="mt-6 block">
+    <label for="busqueda" class="font-semibold">Buscar por nombre o CUIT</label>
+    <input
+      #campo
+      id="busqueda"
+      type="search"
+      class="campo mt-1 block max-w-md"
+      autocomplete="off"
+      [value]="busqueda()"
+      (input)="busqueda.set(campo.value)"
+    />
+  </search>
+
+  <p role="status" class="mt-4 text-on-surface-variant">
+    {{ visibles().length }} de {{ todas().length }}
+    {{ todas().length === 1 ? 'empresa' : 'empresas' }}
+  </p>
+
+  @if (visibles().length > 0) {
+    <div class="mt-2 rounded-sm border border-outline-variant bg-surface-lowest">
+      <table class="w-full text-left">
+        <caption class="sr-only">
+          Empresas registradas
+        </caption>
+        <thead class="bg-surface-low">
+          <tr class="border-b border-outline-variant">
+            <th scope="col" class="px-4 py-2 font-semibold">Nombre</th>
+            <th scope="col" class="px-4 py-2 font-semibold">CUIT</th>
+            <th scope="col" class="px-4 py-2 font-semibold">Correos</th>
+            <th scope="col" class="px-4 py-2 font-semibold">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (empresa of visibles(); track empresa.id) {
+            <tr
+              class="border-b border-outline-variant transition-colors duration-[120ms] last:border-b-0 hover:bg-surface-low"
+            >
+              <th scope="row" class="px-4 py-2 font-semibold wrap-anywhere">
+                {{ empresa.nombre }}
+                @if (empresa.esEventual) {
+                  <span class="insignia ml-2 bg-surface-high">Eventual</span>
+                }
+              </th>
+              <td class="px-4 py-2 whitespace-nowrap">
+                @if (empresa.cuit) {
+                  <span class="font-mono tabular-nums">{{ empresa.cuit }}</span>
+                } @else {
+                  <span class="insignia bg-warning-container text-on-warning-container"
+                    >Falta el CUIT</span
+                  >
+                }
+              </td>
+              <td class="px-4 py-2 wrap-anywhere">
+                @for (email of empresa.emails; track email) {
+                  <div>{{ email }}</div>
+                } @empty {
+                  <span class="text-on-surface-variant">Sin correos</span>
+                }
+              </td>
+              <td class="px-4 py-2 whitespace-nowrap">
+                <button
+                  type="button"
+                  class="boton"
+                  [attr.aria-label]="'Modificar ' + empresa.nombre"
+                  (click)="abrirFormulario(empresa)"
+                >
+                  Modificar
+                </button>
+                <button
+                  type="button"
+                  class="boton ml-2 text-error"
+                  [attr.aria-label]="'Eliminar ' + empresa.nombre"
+                  (click)="pedirConfirmacion(empresa)"
+                >
+                  Eliminar
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <p class="mt-2">Ninguna empresa coincide con «{{ busqueda() }}».</p>
+  }
+}
+
+@if (enEdicion(); as empresa) {
+  <app-empresa-dialogo
+    [empresa]="empresa === 'nueva' ? undefined : empresa"
+    (guardada)="aviso.set('Se guardó «' + $event.nombre + '».')"
+    (cerrada)="enEdicion.set(null)"
+  />
+}
+
+<dialog
+  #confirmacion
+  class="dialogo"
+  aria-labelledby="titulo-eliminar"
+  aria-describedby="detalle-eliminar"
+  (close)="aEliminar.set(null)"
+>
+  @if (aEliminar(); as empresa) {
+    <h1 id="titulo-eliminar" class="text-xl font-semibold wrap-anywhere">
+      ¿Eliminar «{{ empresa.nombre }}»?
+    </h1>
+    <p id="detalle-eliminar" class="mt-2">
+      Se borran sus datos y sus correos. No cambia ningún saldo. Esta acción no se puede deshacer.
+    </p>
+    @if (errorAlEliminar()) {
+      <p role="alert" class="mensaje-error mt-4">{{ errorAlEliminar() }}</p>
+    }
+    <div class="mt-6 flex justify-end gap-3">
+      <button type="button" class="boton" autofocus (click)="confirmacion.close()">Cancelar</button>
+      <button
+        type="button"
+        class="boton boton-peligro"
+        [disabled]="eliminando()"
+        (click)="eliminar(empresa)"
+      >
+        {{ eliminando() ? 'Eliminando…' : 'Eliminar empresa' }}
+      </button>
+    </div>
+  }
+</dialog>

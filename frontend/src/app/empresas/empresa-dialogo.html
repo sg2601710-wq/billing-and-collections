@@ -1,0 +1,118 @@
+<dialog
+  #dialogo
+  class="dialogo"
+  aria-labelledby="titulo-empresa"
+  (cancel)="cancelar($event)"
+  (close)="cerrada.emit()"
+>
+  <h1 id="titulo-empresa" class="text-xl font-semibold">
+    {{ empresa() ? 'Modificar empresa' : 'Agregar empresa' }}
+  </h1>
+
+  <form [formRoot]="formulario" class="mt-4 grid gap-4">
+    <div>
+      <label for="nombre" class="font-semibold">Nombre (obligatorio)</label>
+      <input
+        id="nombre"
+        class="campo mt-1"
+        autocomplete="off"
+        autofocus
+        [formField]="formulario.nombre"
+        [attr.aria-invalid]="mostrarError(formulario.nombre)"
+        [attr.aria-describedby]="mostrarError(formulario.nombre) ? 'error-nombre' : null"
+      />
+      @if (mostrarError(formulario.nombre)) {
+        <p id="error-nombre" role="alert" class="mt-1 text-error">
+          {{ formulario.nombre().errors()[0].message }}
+        </p>
+      }
+    </div>
+
+    <div>
+      <label for="cuit" class="font-semibold">CUIT</label>
+      <input
+        id="cuit"
+        class="campo mt-1 font-mono tabular-nums"
+        inputmode="numeric"
+        autocomplete="off"
+        [formField]="formulario.cuit"
+        [attr.aria-invalid]="mostrarError(formulario.cuit)"
+        [attr.aria-describedby]="
+          mostrarError(formulario.cuit) ? 'ayuda-cuit error-cuit' : 'ayuda-cuit'
+        "
+      />
+      <p id="ayuda-cuit" class="mt-1 text-on-surface-variant">
+        Con o sin guiones. Podés completarlo después.
+      </p>
+      @if (mostrarError(formulario.cuit)) {
+        <p id="error-cuit" role="alert" class="mt-1 text-error">
+          {{ formulario.cuit().errors()[0].message }}
+        </p>
+      }
+    </div>
+
+    <fieldset>
+      <legend class="font-semibold">Correos</legend>
+      @for (correo of formulario.correos; track $index) {
+        <div class="mt-1 flex gap-2">
+          <input
+            class="campo"
+            inputmode="email"
+            autocomplete="off"
+            autocapitalize="none"
+            spellcheck="false"
+            [formField]="correo"
+            [attr.aria-label]="'Correo ' + ($index + 1)"
+            [attr.aria-invalid]="mostrarError(correo)"
+            [attr.aria-describedby]="mostrarError(correo) ? 'error-correo-' + $index : null"
+          />
+          @if ($count > 1) {
+            <button
+              type="button"
+              class="boton"
+              [attr.aria-label]="'Quitar correo ' + ($index + 1)"
+              (click)="quitarCorreo($index)"
+            >
+              Quitar
+            </button>
+          }
+        </div>
+        @if (mostrarError(correo)) {
+          <p [id]="'error-correo-' + $index" role="alert" class="mt-1 text-error">
+            {{ correo().errors()[0].message }}
+          </p>
+        }
+      }
+      <button type="button" class="boton mt-2" (click)="agregarCorreo()">
+        Agregar otro correo
+      </button>
+    </fieldset>
+
+    <div class="flex items-start gap-3">
+      <input
+        id="eventual"
+        type="checkbox"
+        class="mt-1 size-4 accent-primary"
+        aria-describedby="ayuda-eventual"
+        [formField]="formulario.esEventual"
+      />
+      <div>
+        <label for="eventual" class="font-semibold">Es eventual</label>
+        <p id="ayuda-eventual" class="text-on-surface-variant">
+          Solo se le facturan trabajos puntuales, no todos los meses.
+        </p>
+      </div>
+    </div>
+
+    @if (error()) {
+      <p role="alert" class="mensaje-error">{{ error() }}</p>
+    }
+
+    <div class="flex justify-end gap-3">
+      <button type="button" class="boton" (click)="cancelar($event)">Cancelar</button>
+      <button type="submit" class="boton boton-primario" [disabled]="formulario().submitting()">
+        {{ formulario().submitting() ? 'Guardando…' : 'Guardar empresa' }}
+      </button>
+    </div>
+  </form>
+</dialog>
