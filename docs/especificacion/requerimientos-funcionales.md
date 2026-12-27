@@ -158,7 +158,7 @@ Un anticipo de NORTE permanece disponible allí hasta aplicarlo. En la factura d
 
 Se identifican número, banco, CUIT emisor, importe, fecha de cobro, empresa que lo entrega, destino y aplicaciones. Puede quedar «Pendiente de liquidación», depositarse en cuenta propia o entregarse a un destinatario registrado o escrito libremente. Se puede corregir directamente el destinatario o deshacer la entrega. Al volver a poder de la persona usuaria se quita el destinatario de la entrega.
 
-Al marcar rechazo se restituye la deuda una sola vez. La devolución registra destinatario y conserva «Rechazado». Se puede corregir un rechazo erróneo. Si una factura ya se pagó por otro medio, se avisa y lo liberado queda disponible. Si conserva deuda parcial, se propone cubrir el saldo y dejar el resto como anticipo, sujeto a confirmación. Se puede identificar el cheque de reemplazo y proponer aplicarlo a las mismas facturas con saldo. Si se reemplaza mediante transferencia, alcanza con registrar el cobro.
+Al marcar rechazo se restituye la deuda una sola vez. La devolución registra destinatario y conserva «Rechazado». Se puede corregir un rechazo erróneo. Si una factura ya se pagó por otro medio, se avisa y lo liberado queda disponible. Si conserva deuda parcial, se propone cubrir el saldo y dejar el resto como anticipo, sujeto a confirmación. El cheque de reemplazo se registra como un pago nuevo, sin enlazarlo con el rechazado. Si se reemplaza mediante transferencia, alcanza con registrar el cobro.
 
 **Reglas:** RN-028 a RN-033, RN-057 a RN-060, RN-140 y RN-166 a RN-169.
 
@@ -295,7 +295,7 @@ La persona usuaria puede generar reportes y estadísticas de las empresas.
 | Reglas | Decisión de la entrevista |
 |---|---|
 | RN-022 y RN-055 | En empates se establece un criterio para sugerir la distribución, con confirmación manual. En transferencias la coincidencia de banco de origen y número con una vigente bloquea el registro. |
-| RN-032, RN-166, RN-167 y RN-169 | Para depósito propio alcanza con marcar el destino. Un rechazo no reactiva el recordatorio ni genera uno de devolución. Al devolver se registra destinatario sin motivo adicional. Si se recibe otro cheque en reemplazo, se puede identificar desde el rechazado. |
+| RN-032, RN-166, RN-167 y RN-169 | Para depósito propio alcanza con marcar el destino. Un rechazo no reactiva el recordatorio ni genera uno de devolución. Al devolver se registra destinatario sin motivo adicional. El cheque de reemplazo se registra como un pago nuevo, sin enlazarlo con el rechazado. |
 | RN-050 y RN-051 | El excedente de un cobro queda a decisión manual sin límite de descarte. El faltante aceptable pasa a $5 inclusive por comprobante y exige decisión de la persona usuaria. |
 | RN-052, RN-053 y RN-154 | La retención reduce deuda, se distingue de los medios de pago y se desglosa en el comprobante. Su efecto comienza en la fecha de registro. Una corrección conserva esa fecha. |
 | RN-073 y RN-076 | «Generar comprobante» admite uno o varios períodos, todos los faltantes o una selección. |

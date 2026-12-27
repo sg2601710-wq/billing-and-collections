@@ -1,0 +1,234 @@
+// Modelo de datos · BORRADOR para revisión. La base real la crean las migraciones de Flyway (decisión 007).
+//
+// Convenciones (decisiones 005 y 008):
+//   importes y porcentajes  text, decimal exacto
+//   fecha                   text, AAAA-MM-DD
+//   fecha y hora            text, ISO
+//   período                 text, AAAA-MM
+//   booleano                integer, 0 o 1
+//
+// Herencia: la tabla base guarda lo común y cada tipo tiene su tabla, con el mismo id.
+// Claves: id en todas las tablas y unique para las claves naturales, que se pueden corregir.
+// Excepciones: empresa_email y servicio_periodo_sin_recordatorio (listas de valores) y las tablas hijas, que usan el id del padre.
+//
+// Al eliminar:
+//   empresa      bloqueado si tiene servicios o pagos; si no, borra sus emails
+//   servicio     bloqueado si tiene comprobantes; si no, borra todo lo demás que depende de él
+//   comprobante  borra retenciones, PDF y envíos. Bloqueado mientras tenga acreditaciones: el caso de uso las quita antes desde Pago (decisión 004, RF-009)
+//   pago         borra sus acreditaciones
+//   banco        bloqueado si lo usa una transferencia o un cheque
+
+Project facturacion {
+  database_type: 'SQLite'
+}
+
+// ---------- Empresas y servicios ----------
+
+Table empresa {
+  id integer [pk, increment, note: 'El CUIT puede faltar y repetirse (RF-001)']
+  nombre text [not null]
+  cuit text
+  es_eventual integer [not null, default: 0, note: 'Clasificación manual (RF-003)']
+
+  indexes {
+    (`lower(trim(nombre))`, cuit) [unique, note: 'No distingue mayúsculas, salvo las acentuadas: eso se valida en Java']
+    `lower(trim(nombre))` [unique, note: 'Solo sin CUIT: WHERE cuit IS NULL (RF-001)']
+  }
+}
+
+Table empresa_email {
+  empresa_id integer [not null, ref: > empresa.id]
+  email text [not null]
+
+  indexes {
+    (empresa_id, email) [pk]
+  }
+}
+
+Table servicio {
+  id integer [pk, increment, note: 'El nombre se puede editar y el servicio reasignar a otra empresa (RF-004)']
+  empresa_id integer [not null, ref: > empresa.id]
+  nombre text [not null]
+  es_eventual integer [not null, default: 0]
+  proximo_ajuste text [note: 'Fecha']
+
+  indexes {
+    (empresa_id, `lower(trim(nombre))`) [unique, note: 'RF-032']
+  }
+}
+
+Table servicio_periodo_sin_recordatorio {
+  servicio_id integer [not null, ref: > servicio.id]
+  periodo text [not null]
+
+  indexes {
+    (servicio_id, periodo) [pk]
+  }
+
+  Note: 'Restaurar el recordatorio borra la fila (RF-006)'
+}
+
+Table vigencia_servicio {
+  id integer [pk, increment, note: 'El primer mes puede faltar (RF-002), por eso no sirve como clave']
+  servicio_id integer [not null, ref: > servicio.id]
+  periodo_desde text
+  periodo_hasta text [note: 'Nulo: sigue vigente']
+  tipo_comprobante text [note: 'RECIBO | FACTURA. Puede faltar (RF-002)']
+}
+
+Table historico_honorario {
+  id integer [pk, increment]
+  servicio_id integer [not null, ref: > servicio.id]
+  fecha_desde text [not null]
+  fecha_hasta text
+  monto text [not null]
+  porcentaje text [note: 'Nulo: importe manual']
+  fecha_registro text [not null]
+
+  indexes {
+    (servicio_id, `substr(fecha_desde, 1, 7)`) [unique, note: 'Un ajuste por servicio y mes (RN-042)']
+  }
+}
+
+Table orden_de_compra {
+  id integer [pk, increment]
+  servicio_id integer [not null, ref: > servicio.id]
+  periodo_desde text [not null]
+  periodo_hasta text
+  numero text [not null]
+
+  indexes {
+    (servicio_id, periodo_desde) [unique]
+  }
+}
+
+Table descripcion_habitual {
+  id integer [pk, increment]
+  servicio_id integer [not null, ref: > servicio.id]
+  periodo_desde text [not null]
+  texto text [not null]
+
+  indexes {
+    (servicio_id, periodo_desde) [unique]
+  }
+}
+
+// ---------- Comprobantes ----------
+
+Table comprobante {
+  id integer [pk, increment, note: 'El número falta hasta completarlo']
+  servicio_id integer [not null, ref: > servicio.id]
+  tipo text [not null, note: 'RECIBO | FACTURA. Está aquí para poder declarar las dos restricciones únicas']
+  nro text
+  periodo text [note: 'Nulo en eventuales']
+  fecha_emision text [not null]
+  cuit_empresa text [note: 'Copia al momento de emitir (RF-006)']
+  nombre_empresa text [note: 'Copia al momento de emitir (RF-006)']
+  descripcion text
+  monto_total text
+  diferencia_aceptada text [not null, default: '0']
+  fecha_inicio_deuda text
+  fecha_inicio_plazo text
+  observacion text
+  constancia_recibida integer [not null, default: 0]
+  excluido_aviso_diferencias integer [not null, default: 0, note: 'RF-030']
+
+  indexes {
+    (tipo, nro) [unique, note: 'RN-133, RN-136 y RN-137']
+    (servicio_id, periodo, tipo) [unique, note: 'RN-074 y RF-028']
+  }
+
+  Note: 'El saldo no se guarda: se calcula (decisión 004)'
+}
+
+Table factura {
+  id integer [pk, ref: - comprobante.id]
+  monto_sin_iva text
+}
+
+Table recibo {
+  id integer [pk, ref: - comprobante.id]
+}
+
+Table retencion {
+  id integer [pk, increment, note: 'El certificado es opcional y repetible (RF-023)']
+  comprobante_id integer [not null, ref: > comprobante.id]
+  nro_certificado text
+  importe text [not null]
+  fecha text [not null]
+}
+
+Table archivo_pdf {
+  id integer [pk, increment, note: 'AUTOINCREMENT: el archivo se guarda como <id>.pdf y el id no se debe reutilizar']
+  comprobante_id integer [not null, ref: > comprobante.id]
+  nombre text [not null, note: 'Nombre original']
+  fecha_carga text [not null, note: 'Fecha y hora. El más reciente es el actual']
+}
+
+Table envio_pdf {
+  id integer [pk, increment]
+  comprobante_id integer [not null, ref: > comprobante.id]
+  archivo_pdf_id integer [ref: > archivo_pdf.id, note: 'Nulo si fue externo y sin PDF (RF-013)']
+  email text [note: 'Nulo si fue externo y sin dirección']
+  fue_enviado integer [not null]
+  es_externo integer [not null, default: 0]
+  fecha_envio text [not null, note: 'Fecha y hora']
+  motivo_fallo text
+}
+
+// ---------- Pagos ----------
+
+Table banco {
+  id integer [pk, increment]
+  nombre text [not null, unique]
+}
+
+Table pago {
+  id integer [pk, increment]
+  empresa_id integer [not null, ref: > empresa.id]
+  fecha_pago text [not null]
+  fecha_registro text [not null]
+  monto text [not null]
+  monto_descartado text [not null, default: '0']
+}
+
+Table efectivo {
+  id integer [pk, ref: - pago.id]
+}
+
+Table transferencia {
+  id integer [pk, ref: - pago.id]
+  nro_operacion text [not null]
+  banco_origen_id integer [not null, ref: > banco.id]
+  banco_destino_id integer [not null, ref: > banco.id]
+  tipo_cuenta text [not null, note: 'CUENTA_CORRIENTE | CUENTA_AHORRO']
+  fecha_cancelacion text
+
+  indexes {
+    (banco_origen_id, nro_operacion) [unique, note: 'Solo entre las vigentes: WHERE fecha_cancelacion IS NULL (RF-016)']
+  }
+}
+
+Table cheque {
+  id integer [pk, ref: - pago.id]
+  nro_cheque text [not null]
+  cuit_emisor text [not null]
+  banco_origen_id integer [not null, ref: > banco.id]
+  estado text [not null, note: 'PENDIENTE_DE_LIQUIDACION | DEPOSITADO | ENTREGADO | RECHAZADO']
+  banco_destino_id integer [ref: > banco.id]
+  destinatario text
+  motivo_entrega text
+  fecha_rechazo text
+}
+
+Table acreditacion {
+  id integer [pk, increment, note: 'Un pago puede aplicarse más de una vez al mismo comprobante (RF-018)']
+  pago_id integer [not null, ref: > pago.id]
+  comprobante_id integer [not null, ref: > comprobante.id]
+  monto_aplicado text [not null]
+  fecha text [not null]
+
+  indexes {
+    comprobante_id
+  }
+}
