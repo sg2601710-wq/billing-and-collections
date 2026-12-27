@@ -124,7 +124,7 @@
 @if (enEdicion(); as empresa) {
   <app-empresa-dialogo
     [empresa]="empresa === 'nueva' ? undefined : empresa"
-    (guardada)="aviso.set('Se guardó «' + $event.nombre + '».')"
+    (guardada)="avisarGuardada($event)"
     (cerrada)="enEdicion.set(null)"
   />
 }

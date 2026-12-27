@@ -1,15 +1,17 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { ComprobanteDialogo } from '../comprobantes/comprobante-dialogo';
+import { Comprobante } from '../comprobantes/comprobantes-api';
 import { ConfirmarEliminacion } from '../confirmar-eliminacion';
 import { EmpresasApi } from '../empresas/empresas-api';
-import { meses } from '../formato';
+import { hoy, meses } from '../formato';
 import { mensajeDeError } from '../mensaje-de-error';
 import { ServicioDialogo } from './servicio-dialogo';
 import { Servicio, ServiciosApi } from './servicios-api';
 
 @Component({
   selector: 'app-servicios',
-  imports: [ConfirmarEliminacion, RouterLink, ServicioDialogo],
+  imports: [ComprobanteDialogo, ConfirmarEliminacion, RouterLink, ServicioDialogo],
   templateUrl: './servicios.html',
 })
 export class Servicios {
@@ -37,6 +39,8 @@ export class Servicios {
   protected readonly aviso = signal('');
   /** Servicio del formulario abierto, «nuevo» para un alta o null si está cerrado. */
   protected readonly enEdicion = signal<Servicio | 'nuevo' | null>(null);
+  /** Comprobante de un trabajo eventual, con los datos que se proponen. */
+  protected readonly aGenerar = signal<Comprobante | null>(null);
   protected readonly aEliminar = signal<Servicio | null>(null);
   protected readonly eliminar = () => this.api.eliminar(this.empresaId(), this.aEliminar()!.id);
 
@@ -48,6 +52,37 @@ export class Servicios {
   protected pedirConfirmacion(servicio: Servicio): void {
     this.aviso.set('');
     this.aEliminar.set(servicio);
+  }
+
+  protected generarComprobante(servicio: Servicio): void {
+    this.aviso.set('');
+    const { id, nombre, cuit } = this.empresa()!;
+    this.aGenerar.set({
+      id: null,
+      empresaId: id,
+      empresa: nombre,
+      cuit,
+      servicioId: servicio.id,
+      servicio: servicio.nombre,
+      tipo: 'FACTURA',
+      periodo: null,
+      nro: null,
+      fechaEmision: hoy(),
+      descripcion: servicio.nombre,
+      montoSinIva: null,
+      montoTotal: null,
+      sumaDeuda: false,
+      faltantes: [],
+    });
+  }
+
+  protected comprobanteGenerado({ tipo, servicio, faltantes }: Comprobante): void {
+    const generado = `Se generó ${tipo === 'FACTURA' ? 'la factura' : 'el recibo'} de «${servicio}».`;
+    this.actualizar(
+      faltantes.length
+        ? `${generado} Falta: ${new Intl.ListFormat('es').format(faltantes)}. Podés completar los datos en «Comprobantes».`
+        : `${generado} Está completo.`,
+    );
   }
 
   protected actualizar(aviso: string): void {

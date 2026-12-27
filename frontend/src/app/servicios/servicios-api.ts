@@ -34,6 +34,8 @@ export interface Servicio extends DatosDeServicio {
   ordenesDeCompra: OrdenDeCompra[];
   /** Descripción completa con que saldría cada comprobante de este mes. */
   ejemplos: { tipoComprobante: 'FACTURA' | 'RECIBO'; descripcion: string }[];
+  /** Cada trabajo eventual lleva un solo comprobante. */
+  tieneComprobanteEventual: boolean;
 }
 
 export function urlDeServicios(empresaId: string): string {

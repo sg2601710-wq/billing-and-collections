@@ -20,7 +20,7 @@ import {
   required,
 } from '@angular/forms/signals';
 import { mensajeDeError } from '../mensaje-de-error';
-import { Empresa, EmpresasApi } from './empresas-api';
+import { Empresa, EmpresaGuardada, EmpresasApi } from './empresas-api';
 
 /** Formulario de alta y modificación. Se abre al crearse y avisa al cerrarse. */
 @Component({
@@ -35,7 +35,7 @@ export class EmpresaDialogo {
 
   /** Sin empresa, se registra una nueva. */
   readonly empresa = input<Empresa>();
-  readonly guardada = output<Empresa>();
+  readonly guardada = output<EmpresaGuardada>();
   readonly cerrada = output<void>();
 
   protected readonly error = signal('');

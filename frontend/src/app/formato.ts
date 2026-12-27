@@ -50,3 +50,8 @@ export function hoy(): string {
   const mes = String(ahora.getMonth() + 1).padStart(2, '0');
   return `${ahora.getFullYear()}-${mes}-${String(ahora.getDate()).padStart(2, '0')}`;
 }
+
+/** Para buscar sin distinguir tildes ni mayúsculas. */
+export function sinTildes(texto: string): string {
+  return texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+}

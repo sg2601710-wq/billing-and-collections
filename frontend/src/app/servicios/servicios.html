@@ -78,7 +78,11 @@
                 </div>
               } @empty {
                 @if (servicio.esEventual) {
-                  <span class="text-on-surface-variant">Trabajo puntual</span>
+                  <span class="text-on-surface-variant">
+                    Trabajo puntual{{
+                      servicio.tieneComprobanteEventual ? ' · Comprobante generado' : ''
+                    }}
+                  </span>
                 } @else {
                   <span class="insignia bg-warning-container text-on-warning-container"
                     >Faltan los meses y el comprobante</span
@@ -106,6 +110,15 @@
                   [attr.aria-label]="'Descripciones y órdenes de ' + servicio.nombre"
                   >Descripciones y órdenes</a
                 >
+              } @else if (!servicio.tieneComprobanteEventual) {
+                <button
+                  type="button"
+                  class="boton mr-2"
+                  [attr.aria-label]="'Generar comprobante de ' + servicio.nombre"
+                  (click)="generarComprobante(servicio)"
+                >
+                  Generar comprobante
+                </button>
               }
               <button
                 type="button"
@@ -138,6 +151,16 @@
     [servicio]="servicio === 'nuevo' ? undefined : servicio"
     (guardado)="actualizar('Se guardó «' + $event.nombre + '».')"
     (cerrado)="enEdicion.set(null)"
+  />
+}
+
+@if (aGenerar(); as comprobante) {
+  <app-comprobante-dialogo
+    [comprobante]="comprobante"
+    [titulo]="'Generar comprobante de «' + comprobante.servicio + '»'"
+    [eligeTipo]="!empresa()!.esEventual"
+    (guardado)="comprobanteGenerado($event)"
+    (cerrado)="aGenerar.set(null)"
   />
 }
 

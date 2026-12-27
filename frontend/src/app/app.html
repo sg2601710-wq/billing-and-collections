@@ -16,6 +16,16 @@
       </li>
       <li>
         <a
+          routerLink="/comprobantes"
+          [routerLinkActiveOptions]="{ exact: true }"
+          routerLinkActive="bg-primary text-on-primary"
+          ariaCurrentWhenActive="page"
+          class="block rounded-sm px-3 py-2 font-semibold transition-colors duration-[120ms] not-aria-[current=page]:hover:bg-surface-high"
+          >Comprobantes</a
+        >
+      </li>
+      <li>
+        <a
           routerLink="/empresas"
           routerLinkActive="bg-primary text-on-primary"
           ariaCurrentWhenActive="page"

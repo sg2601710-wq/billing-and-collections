@@ -80,6 +80,8 @@ export class GenerarComprobantes {
   protected readonly importe = importe;
   protected readonly mes = mes;
   protected readonly aviso = signal('');
+  /** El aviso es de comprobantes recién generados. */
+  protected readonly seGenero = signal(false);
   protected readonly error = signal('');
   protected readonly generando = signal(false);
   /** Fila para la que se carga un honorario. */
@@ -109,6 +111,7 @@ export class GenerarComprobantes {
   }
 
   protected honorarioGuardado(): void {
+    this.seGenero.set(false);
     this.aviso.set('Se guardó el honorario.');
     this.pendientes.reload();
   }
@@ -141,6 +144,7 @@ export class GenerarComprobantes {
           mantenerHonorario: mantiene,
         })),
       );
+      this.seGenero.set(true);
       this.aviso.set(
         elegidas.length === 1
           ? 'Se generó 1 comprobante.'

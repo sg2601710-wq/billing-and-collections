@@ -1,13 +1,10 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ConfirmarEliminacion } from '../confirmar-eliminacion';
+import { sinTildes } from '../formato';
 import { mensajeDeError } from '../mensaje-de-error';
 import { EmpresaDialogo } from './empresa-dialogo';
-import { Empresa, EmpresasApi } from './empresas-api';
-
-function sinTildes(texto: string): string {
-  return texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-}
+import { Empresa, EmpresaGuardada, EmpresasApi } from './empresas-api';
 
 @Component({
   selector: 'app-empresas',
@@ -46,6 +43,14 @@ export class Empresas {
   protected abrirFormulario(empresa: Empresa | 'nueva'): void {
     this.aviso.set('');
     this.enEdicion.set(empresa);
+  }
+
+  protected avisarGuardada({ empresa, comprobantesCompletados }: EmpresaGuardada): void {
+    const completados = new Intl.ListFormat('es').format(comprobantesCompletados);
+    this.aviso.set(
+      `Se guardó «${empresa.nombre}».` +
+        (completados ? ` Con el CUIT se completó: ${completados}.` : ''),
+    );
   }
 
   protected pedirConfirmacion(empresa: Empresa): void {

@@ -1,0 +1,167 @@
+<h1 class="text-[1.75rem]/[2.125rem] font-bold tracking-tight">Comprobantes</h1>
+
+<div role="status">
+  @if (aviso()) {
+    <p class="mt-4 rounded-sm bg-success-container px-4 py-3 text-on-success-container">
+      {{ aviso() }}
+    </p>
+  }
+</div>
+
+@if (listado.error()) {
+  <div role="alert" class="mensaje-error mt-4 flex items-center justify-between gap-4">
+    <p>{{ errorDeCarga() }}</p>
+    <button type="button" class="boton shrink-0" (click)="listado.reload()">
+      Volver a intentar
+    </button>
+  </div>
+} @else if (!listado.hasValue()) {
+  <p role="status" class="mt-6">Cargando comprobantes…</p>
+} @else if (todos().length === 0) {
+  <div class="mt-6 border border-outline-variant bg-surface-lowest p-6">
+    <h2 class="text-xl font-semibold">Todavía no hay comprobantes</h2>
+    <p class="mt-1">
+      Se crean desde
+      <a routerLink="/comprobantes/generar" class="font-semibold text-primary underline"
+        >Generar comprobantes</a
+      >.
+    </p>
+  </div>
+} @else {
+  <search class="mt-6 flex items-end gap-4">
+    <div class="w-full max-w-md">
+      <label for="busqueda" class="font-semibold">Buscar por empresa o número</label>
+      <input
+        #campo
+        id="busqueda"
+        type="search"
+        class="campo mt-1 block"
+        autocomplete="off"
+        [value]="busqueda()"
+        (input)="busqueda.set(campo.value)"
+      />
+    </div>
+    <div>
+      <label for="mostrar" class="font-semibold">Mostrar</label>
+      <select
+        #mostrar
+        id="mostrar"
+        class="campo mt-1 block"
+        (change)="soloIncompletos.set(mostrar.value === 'incompletos')"
+      >
+        <option value="incompletos" [selected]="soloIncompletos()">Pendientes de completar</option>
+        <option value="todos" [selected]="!soloIncompletos()">Todos</option>
+      </select>
+    </div>
+  </search>
+
+  <p role="status" class="mt-4 text-on-surface-variant">
+    {{ visibles().length }} de {{ todos().length }}
+    {{ todos().length === 1 ? 'comprobante' : 'comprobantes' }}
+  </p>
+
+  @if (visibles().length > 0) {
+    <div class="mt-2 rounded-sm border border-outline-variant bg-surface-lowest">
+      <table class="w-full text-left">
+        <caption class="sr-only">
+          {{
+            soloIncompletos()
+              ? 'Comprobantes pendientes de completar, del más antiguo al más reciente'
+              : 'Comprobantes, del más reciente al más antiguo'
+          }}
+        </caption>
+        <thead class="bg-surface-low">
+          <tr class="border-b border-outline-variant">
+            <th scope="col" class="px-4 py-2 font-semibold">Comprobante</th>
+            <th scope="col" class="px-4 py-2 font-semibold">Empresa y servicio</th>
+            <th scope="col" class="px-4 py-2 font-semibold">Emisión</th>
+            <th scope="col" class="px-4 py-2 text-right font-semibold">Total</th>
+            <th scope="col" class="w-px px-4 py-2 font-semibold">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (comprobante of visibles(); track comprobante.id) {
+            <tr
+              class="border-b border-outline-variant align-top transition-colors duration-[120ms] last:border-b-0 hover:bg-surface-low"
+            >
+              <th scope="row" class="px-4 py-2 font-normal whitespace-nowrap">
+                <span class="block font-semibold">{{ titulo(comprobante) }}</span>
+                @if (comprobante.periodo) {
+                  <span class="block first-letter:uppercase">{{ mes(comprobante.periodo) }}</span>
+                }
+              </th>
+              <td class="px-4 py-2 wrap-anywhere">
+                <span class="block font-semibold">{{ comprobante.empresa }}</span>
+                {{ comprobante.servicio }}
+                @if (comprobante.faltantes.length) {
+                  <span
+                    class="mt-1 block w-fit rounded-sm bg-warning-container px-2 text-on-warning-container"
+                    >Falta: {{ lista.format(comprobante.faltantes) }}</span
+                  >
+                }
+              </td>
+              <td class="px-4 py-2 tabular-nums">{{ fechaCorta(comprobante.fechaEmision) }}</td>
+              <td class="min-w-50 px-4 py-2 text-right font-mono tabular-nums wrap-anywhere">
+                {{ comprobante.montoTotal ? importe(comprobante.montoTotal) : '—' }}
+              </td>
+              <td class="px-4 py-2 whitespace-nowrap">
+                <button
+                  type="button"
+                  class="boton"
+                  [attr.aria-label]="
+                    (comprobante.faltantes.length ? 'Completar: ' : 'Corregir: ') +
+                    nombre(comprobante)
+                  "
+                  (click)="abrirFormulario(comprobante)"
+                >
+                  {{ comprobante.faltantes.length ? 'Completar' : 'Corregir' }}
+                </button>
+                <button
+                  type="button"
+                  class="boton ml-2 text-error"
+                  [attr.aria-label]="'Eliminar: ' + nombre(comprobante)"
+                  (click)="pedirConfirmacion(comprobante)"
+                >
+                  Eliminar
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else if (busqueda().trim()) {
+    <p class="mt-2">Ningún comprobante coincide con «{{ busqueda() }}».</p>
+  } @else {
+    <p class="mt-2">No hay comprobantes pendientes de completar.</p>
+  }
+}
+
+@if (enEdicion(); as comprobante) {
+  <app-comprobante-dialogo
+    [comprobante]="comprobante"
+    [titulo]="nombre(comprobante)"
+    (guardado)="guardado($event)"
+    (cerrado)="enEdicion.set(null)"
+  />
+}
+
+@if (aEliminar(); as comprobante) {
+  <app-confirmar-eliminacion
+    [nombre]="nombre(comprobante)"
+    boton="Eliminar comprobante"
+    [eliminar]="eliminar"
+    (eliminada)="actualizar('Se eliminó «' + nombre(comprobante) + '».')"
+    (cerrada)="aEliminar.set(null)"
+  >
+    @if (comprobante.sumaDeuda) {
+      Deja de sumar deuda.
+    }
+    @if (comprobante.periodo) {
+      Si ese mes se sigue facturando, vuelve a aparecer en «Generar comprobantes».
+    } @else {
+      Podés volver a generarlo desde los servicios de la empresa.
+    }
+    Esta acción no se puede deshacer.
+  </app-confirmar-eliminacion>
+}

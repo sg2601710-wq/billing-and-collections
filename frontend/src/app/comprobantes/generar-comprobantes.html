@@ -7,6 +7,9 @@
   @if (aviso()) {
     <p class="mt-4 rounded-sm bg-success-container px-4 py-3 text-on-success-container">
       {{ aviso() }}
+      @if (seGenero()) {
+        <a routerLink="/comprobantes" class="font-semibold underline">Completar sus datos</a>
+      }
     </p>
   }
 </div>

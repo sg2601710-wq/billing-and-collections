@@ -1,0 +1,149 @@
+<dialog
+  #dialogo
+  class="dialogo"
+  aria-labelledby="titulo-comprobante"
+  (cancel)="cancelar($event)"
+  (close)="cerrado.emit()"
+>
+  <h1 id="titulo-comprobante" class="text-xl font-semibold wrap-anywhere">{{ titulo() }}</h1>
+  @if (comprobante().cuit) {
+    <p class="mt-1">
+      CUIT <span class="font-mono tabular-nums">{{ comprobante().cuit }}</span>
+    </p>
+  } @else {
+    <p class="mt-3 rounded-sm bg-warning-container px-4 py-3 text-on-warning-container">
+      La empresa no tiene CUIT. Podés guardar igual: se completa solo cuando lo cargues en Empresas.
+    </p>
+  }
+
+  <form [formRoot]="formulario" class="mt-4 grid gap-4">
+    @if (eligeTipo()) {
+      <div>
+        <label for="tipo" class="font-semibold">Comprobante</label>
+        <select id="tipo" class="campo mt-1" [formField]="formulario.tipo">
+          <option value="FACTURA">Factura</option>
+          <option value="RECIBO">Recibo</option>
+        </select>
+      </div>
+    }
+    <div class="grid grid-cols-2 gap-3">
+      @let errorNro = mensaje(formulario.nro);
+      <div>
+        <label for="nro" class="font-semibold">
+          {{ esFactura() ? 'Número de ARCA' : 'Número de recibo' }}
+        </label>
+        <input
+          id="nro"
+          class="campo mt-1 font-mono tabular-nums"
+          inputmode="numeric"
+          autocomplete="off"
+          autofocus
+          [formField]="formulario.nro"
+          [attr.aria-invalid]="!!errorNro"
+          [attr.aria-describedby]="errorNro ? 'error-nro' : null"
+        />
+        @if (errorNro) {
+          <p id="error-nro" role="alert" class="mt-1 text-error">{{ errorNro }}</p>
+        }
+      </div>
+
+      @let errorFecha = mensaje(formulario.fechaEmision);
+      <div>
+        <label for="emision" class="font-semibold">Fecha de emisión</label>
+        <input
+          id="emision"
+          type="date"
+          class="campo mt-1"
+          [formField]="formulario.fechaEmision"
+          [attr.aria-invalid]="!!errorFecha"
+          [attr.aria-describedby]="
+            (comprobante().sumaDeuda ? 'ayuda-emision ' : '') + (errorFecha ? 'error-emision' : '')
+          "
+        />
+        @if (errorFecha) {
+          <p id="error-emision" role="alert" class="mt-1 text-error">{{ errorFecha }}</p>
+        }
+      </div>
+      @if (comprobante().sumaDeuda) {
+        <p id="ayuda-emision" class="col-span-2 text-on-surface-variant">
+          Si cambiás la fecha de emisión, la deuda y los 30 días de vencimiento se cuentan desde la
+          nueva fecha.
+        </p>
+      }
+    </div>
+
+    <div class="grid grid-cols-2 gap-3">
+      @if (esFactura()) {
+        @let errorSinIva = mensaje(formulario.sinIva);
+        <div>
+          <label for="sin-iva" class="font-semibold">Importe sin IVA</label>
+          <input
+            id="sin-iva"
+            class="campo mt-1 text-right font-mono tabular-nums"
+            inputmode="decimal"
+            autocomplete="off"
+            [formField]="formulario.sinIva"
+            (input)="quitarTotal()"
+            [attr.aria-invalid]="!!errorSinIva"
+            [attr.aria-describedby]="errorSinIva ? 'error-sin-iva' : null"
+          />
+          @if (errorSinIva) {
+            <p id="error-sin-iva" role="alert" class="mt-1 text-error">{{ errorSinIva }}</p>
+          }
+        </div>
+      }
+      @let errorTotal = mensaje(formulario.total);
+      <div>
+        <label for="total" class="font-semibold">
+          {{ esFactura() ? 'Total con IVA' : 'Importe total' }}
+        </label>
+        <input
+          id="total"
+          class="campo mt-1 text-right font-mono tabular-nums"
+          inputmode="decimal"
+          autocomplete="off"
+          [formField]="formulario.total"
+          [attr.aria-invalid]="!!errorTotal"
+          [attr.aria-describedby]="
+            (esFactura() ? 'ayuda-total ' : '') + (errorTotal ? 'error-total' : '')
+          "
+        />
+        @if (errorTotal) {
+          <p id="error-total" role="alert" class="mt-1 text-error">{{ errorTotal }}</p>
+        }
+      </div>
+      @if (esFactura()) {
+        <p id="ayuda-total" class="col-span-2 text-on-surface-variant">
+          Si ARCA indica otro total, escribí ese. Si lo dejás vacío, se calcula con el 21 % de IVA.
+        </p>
+      }
+    </div>
+
+    <div>
+      <label for="descripcion" class="font-semibold">Descripción</label>
+      <textarea
+        id="descripcion"
+        class="campo mt-1"
+        rows="3"
+        [formField]="formulario.descripcion"
+      ></textarea>
+    </div>
+
+    @if (error()) {
+      <p role="alert" class="mensaje-error">{{ error() }}</p>
+    }
+
+    <div class="flex justify-end gap-3">
+      <button type="button" class="boton" (click)="cancelar($event)">Cancelar</button>
+      <button type="submit" class="boton boton-primario" [disabled]="formulario().submitting()">
+        {{
+          formulario().submitting()
+            ? 'Guardando…'
+            : comprobante().id === null
+              ? 'Generar'
+              : 'Guardar'
+        }}
+      </button>
+    </div>
+  </form>
+</dialog>

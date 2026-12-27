@@ -9,6 +9,11 @@ export const routes: Routes = [
       import('./comprobantes/generar-comprobantes').then((m) => m.GenerarComprobantes),
   },
   {
+    path: 'comprobantes',
+    title: 'Comprobantes · Sistema de Facturación',
+    loadComponent: () => import('./comprobantes/comprobantes').then((m) => m.Comprobantes),
+  },
+  {
     path: 'empresas',
     title: 'Empresas · Sistema de Facturación',
     loadComponent: () => import('./empresas/empresas').then((m) => m.Empresas),

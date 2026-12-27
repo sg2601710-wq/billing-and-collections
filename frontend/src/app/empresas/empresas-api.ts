@@ -13,6 +13,12 @@ export interface Empresa extends DatosDeEmpresa {
   id: number;
 }
 
+/** Resultado de guardar. Cargar el CUIT puede completar comprobantes que lo esperaban. */
+export interface EmpresaGuardada {
+  empresa: Empresa;
+  comprobantesCompletados: string[];
+}
+
 const URL = '/api/empresas';
 
 @Service()
@@ -22,12 +28,14 @@ export class EmpresasApi {
   readonly empresas = httpResource<Empresa[]>(() => URL);
 
   /** Registra la empresa, o la modifica si se indica su id. */
-  async guardar(id: number | undefined, datos: DatosDeEmpresa): Promise<Empresa> {
-    const guardada = await firstValueFrom(
+  async guardar(id: number | undefined, datos: DatosDeEmpresa): Promise<EmpresaGuardada> {
+    const guardada =
       id === undefined
-        ? this.http.post<Empresa>(URL, datos)
-        : this.http.put<Empresa>(`${URL}/${id}`, datos),
-    );
+        ? {
+            empresa: await firstValueFrom(this.http.post<Empresa>(URL, datos)),
+            comprobantesCompletados: [],
+          }
+        : await firstValueFrom(this.http.put<EmpresaGuardada>(`${URL}/${id}`, datos));
     this.empresas.reload();
     return guardada;
   }
