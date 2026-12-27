@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
@@ -24,8 +25,10 @@ public class Servicio {
 	private List<VigenciaServicio> vigencias = List.of();
 	/** Ordenados por fecha, con un honorario por mes como máximo (RN-042). */
 	private List<HistoricoHonorario> historicoHonorarios = List.of();
-	private List<OrdenDeCompra> ordenesDeCompra = new ArrayList<>();
-	private List<DescripcionHabitual> descripcionesHabituales = new ArrayList<>();
+	/** Ordenadas por mes, con una por mes como máximo. */
+	private List<OrdenDeCompra> ordenesDeCompra = List.of();
+	/** Ordenadas por mes, con una por mes como máximo. */
+	private List<DescripcionHabitual> descripcionesHabituales = List.of();
 	private List<Comprobante> comprobantes = new ArrayList<>();
 
 	public Servicio(String nombre) {
@@ -133,8 +136,7 @@ public class Servicio {
 
 	/** Honorario con que se factura ese mes (RN-041). */
 	public Optional<HistoricoHonorario> honorarioDe(YearMonth mes) {
-		return historicoHonorarios.stream().filter(honorario -> !honorario.mes().isAfter(mes))
-				.reduce((anterior, siguiente) -> siguiente);
+		return ultimoHasta(mes, historicoHonorarios, HistoricoHonorario::mes);
 	}
 
 	private static List<HistoricoHonorario> encadenar(List<HistoricoHonorario> honorarios) {
@@ -146,6 +148,64 @@ public class Servicio {
 			encadenados.add(ordenados.get(i).despuesDe(encadenados.isEmpty() ? null : encadenados.getLast(), hasta));
 		}
 		return encadenados;
+	}
+
+	/** Agrega la descripción o, si se indica un mes, reemplaza la que empieza ese mes. */
+	public void cargarDescripcion(YearMonth corregida, DescripcionHabitual descripcion) {
+		if (esEventual) {
+			throw new ReglaDeNegocioException("Los trabajos eventuales no tienen descripción habitual."
+					+ " La descripción se carga en su comprobante.");
+		}
+		descripcionesHabituales = conNuevo(descripcionesHabituales, DescripcionHabitual::getPeriodoDesde, corregida,
+				descripcion, "una descripción");
+	}
+
+	public void quitarDescripcion(YearMonth mes) {
+		descripcionesHabituales = descripcionesHabituales.stream()
+				.filter(descripcion -> !descripcion.getPeriodoDesde().equals(mes)).toList();
+	}
+
+	/** Descripción con que se factura ese mes (RN-116). */
+	public Optional<DescripcionHabitual> descripcionDe(YearMonth mes) {
+		return ultimoHasta(mes, descripcionesHabituales, DescripcionHabitual::getPeriodoDesde);
+	}
+
+	/** Agrega la orden o, si se indica un mes, reemplaza la que empieza ese mes. */
+	public void cargarOrden(YearMonth corregida, OrdenDeCompra orden) {
+		if (esEventual) {
+			throw new ReglaDeNegocioException("Los trabajos eventuales no tienen órdenes de compra por mes."
+					+ " Si hay una orden, escribila en la descripción de su comprobante.");
+		}
+		ordenesDeCompra = conNuevo(ordenesDeCompra, OrdenDeCompra::getPeriodoDesde, corregida, orden,
+				"una orden de compra");
+	}
+
+	public void quitarOrden(YearMonth mes) {
+		ordenesDeCompra = ordenesDeCompra.stream().filter(orden -> !orden.getPeriodoDesde().equals(mes)).toList();
+	}
+
+	/** Orden con que se factura ese mes (RN-110). Una orden terminada no se reemplaza por otra anterior. */
+	public Optional<OrdenDeCompra> ordenDe(YearMonth mes) {
+		return ultimoHasta(mes, ordenesDeCompra, OrdenDeCompra::getPeriodoDesde)
+				.filter(orden -> orden.getPeriodoHasta() == null || !orden.getPeriodoHasta().isBefore(mes));
+	}
+
+	private static <T> Optional<T> ultimoHasta(YearMonth mes, List<T> ordenados, Function<T, YearMonth> desde) {
+		return ordenados.stream().filter(elemento -> !desde.apply(elemento).isAfter(mes))
+				.reduce((anterior, siguiente) -> siguiente);
+	}
+
+	private static <T> List<T> conNuevo(List<T> actuales, Function<T, YearMonth> desde, YearMonth corregido, T nuevo,
+			String nombre) {
+		List<T> resultado = new ArrayList<>(actuales);
+		resultado.removeIf(actual -> desde.apply(actual).equals(corregido));
+		if (resultado.stream().anyMatch(actual -> desde.apply(actual).equals(desde.apply(nuevo)))) {
+			throw new ReglaDeNegocioException("Ya hay " + nombre + " desde " + Fechas.enPalabras(desde.apply(nuevo))
+					+ ". Corregí esa o elegí otro mes.");
+		}
+		resultado.add(nuevo);
+		resultado.sort(Comparator.comparing(desde));
+		return resultado;
 	}
 
 	/** Mismo nombre sin distinguir mayúsculas, dentro de una empresa (RF-032). */
