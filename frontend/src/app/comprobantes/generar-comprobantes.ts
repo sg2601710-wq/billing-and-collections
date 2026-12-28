@@ -38,30 +38,48 @@ export class GenerarComprobantes {
   /** Por fila, para conservarlo al actualizar el listado. */
   private readonly cambios = signal<Record<string, Cambios>>({});
 
+  private readonly todos = computed(() =>
+    this.pendientes.hasValue() ? this.pendientes.value() : [],
+  );
+  /** Uno por mes y servicio, aunque falten la factura y el recibo. */
+  protected readonly sinRecordatorio = computed(() =>
+    this.todos().filter(
+      (pendiente, i, todos) =>
+        pendiente.sinRecordatorio &&
+        i ===
+          todos.findIndex(
+            (otro) =>
+              otro.servicioId === pendiente.servicioId && otro.periodo === pendiente.periodo,
+          ),
+    ),
+  );
+
   private readonly filas = computed(() =>
-    (this.pendientes.hasValue() ? this.pendientes.value() : []).map((pendiente) => {
-      const id = `${pendiente.servicioId}-${pendiente.tipo}-${pendiente.periodo}`;
-      const cambios = this.cambios()[id] ?? {};
-      const bloqueado = pendiente.ajustePendiente && !cambios.mantener;
-      const monto = cambios.monto ?? (pendiente.monto ? numero(pendiente.monto) : '');
-      const fechaEmision = cambios.fechaEmision ?? pendiente.fechaPropuesta;
-      return {
-        id,
-        pendiente,
-        nombre: `${pendiente.tipo === 'FACTURA' ? 'Factura' : 'Recibo'} de ${mes(pendiente.periodo)} de ${pendiente.servicio}, ${pendiente.empresa}`,
-        /** Falta decidir si se mantiene el honorario. */
-        bloqueado,
-        mantiene: pendiente.ajustePendiente && !bloqueado,
-        elegido: !bloqueado && !!cambios.elegido,
-        monto,
-        fechaEmision,
-        errorMonto:
-          pendiente.montoEditable && monto.trim() && leerNumero(monto) === null
-            ? 'Ingresá un número. Usá coma para los decimales, por ejemplo 1.500,50.'
-            : '',
-        errorFecha: fechaEmision ? '' : 'Indicá la fecha de emisión.',
-      };
-    }),
+    this.todos()
+      .filter((pendiente) => !pendiente.sinRecordatorio)
+      .map((pendiente) => {
+        const id = `${pendiente.servicioId}-${pendiente.tipo}-${pendiente.periodo}`;
+        const cambios = this.cambios()[id] ?? {};
+        const bloqueado = pendiente.ajustePendiente && !cambios.mantener;
+        const monto = cambios.monto ?? (pendiente.monto ? numero(pendiente.monto) : '');
+        const fechaEmision = cambios.fechaEmision ?? pendiente.fechaPropuesta;
+        return {
+          id,
+          pendiente,
+          nombre: `${pendiente.tipo === 'FACTURA' ? 'Factura' : 'Recibo'} de ${mes(pendiente.periodo)} de ${pendiente.servicio}, ${pendiente.empresa}`,
+          /** Falta decidir si se mantiene el honorario. */
+          bloqueado,
+          mantiene: pendiente.ajustePendiente && !bloqueado,
+          elegido: !bloqueado && !!cambios.elegido,
+          monto,
+          fechaEmision,
+          errorMonto:
+            pendiente.montoEditable && monto.trim() && leerNumero(monto) === null
+              ? 'Ingresá un número. Usá coma para los decimales, por ejemplo 1.500,50.'
+              : '',
+          errorFecha: fechaEmision ? '' : 'Indicá la fecha de emisión.',
+        };
+      }),
   );
 
   protected readonly meses = computed(() =>
@@ -108,6 +126,37 @@ export class GenerarComprobantes {
   protected cargarHonorario(pendiente: Pendiente): void {
     this.aviso.set('');
     this.honorarioDe.set(pendiente);
+  }
+
+  /** «mayo de 2026 de Limpieza, Edificio Sur». */
+  protected mesDelServicio({ periodo, servicio, empresa }: Pendiente): string {
+    return `${mes(periodo)} de ${servicio}, ${empresa}`;
+  }
+
+  protected async recordar(pendiente: Pendiente, recordar: boolean): Promise<void> {
+    this.aviso.set('');
+    this.error.set('');
+    try {
+      await this.api.recordar(pendiente, recordar);
+      this.seGenero.set(false);
+      this.aviso.set(
+        recordar
+          ? `Se restauró el recordatorio de ${this.mesDelServicio(pendiente)}.`
+          : `Se quitó el recordatorio de ${this.mesDelServicio(pendiente)}. Podés restaurarlo al final de esta pantalla.`,
+      );
+      // Si vuelve al listado, no tiene que aparecer elegido.
+      for (const { id, pendiente: otro } of this.filas()) {
+        if (otro.servicioId === pendiente.servicioId && otro.periodo === pendiente.periodo) {
+          this.cambiar(id, { elegido: false });
+        }
+      }
+      this.pendientes.reload();
+      // El botón que se usó desaparece: el foco pasa al título.
+      this.elemento.nativeElement.querySelector<HTMLElement>('h1')?.focus();
+      scrollTo({ top: 0 });
+    } catch (error) {
+      this.error.set(mensajeDeError(error));
+    }
   }
 
   protected honorarioGuardado(): void {

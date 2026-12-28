@@ -21,6 +21,8 @@ export interface Pendiente {
   plazoVencido: boolean;
   /** Hay que decidir si se mantiene el honorario. */
   ajustePendiente: boolean;
+  /** Se quitó el recordatorio de ese mes del servicio. */
+  sinRecordatorio: boolean;
 }
 
 export interface Pedido {
@@ -49,6 +51,8 @@ export interface Comprobante {
   descripcion: string | null;
   montoSinIva: string | null;
   montoTotal: string | null;
+  /** Nota interna. */
+  observacion: string | null;
   /** Ya estuvo completo alguna vez, así que corregir su emisión cambia el vencimiento. */
   sumaDeuda: boolean;
   /** Vacío si está completo. */
@@ -58,7 +62,7 @@ export interface Comprobante {
 /** Sin total, el de una factura se calcula con el IVA. */
 export type DatosDeComprobante = Pick<
   Comprobante,
-  'nro' | 'fechaEmision' | 'descripcion' | 'montoSinIva' | 'montoTotal'
+  'nro' | 'fechaEmision' | 'descripcion' | 'montoSinIva' | 'montoTotal' | 'observacion'
 >;
 
 function url({ empresaId, servicioId, id }: Comprobante): string {
@@ -93,6 +97,13 @@ export class ComprobantesApi {
     );
   }
 
+  /** Lo calcula el backend para no perder decimales. */
+  totalConIva(neto: string): Promise<string> {
+    return firstValueFrom(
+      this.http.get('/api/comprobantes/total-con-iva', { params: { neto }, responseType: 'text' }),
+    );
+  }
+
   async eliminar(comprobante: Comprobante): Promise<void> {
     await firstValueFrom(this.http.delete(url(comprobante)));
   }
@@ -100,5 +111,11 @@ export class ComprobantesApi {
   /** Genera todos o, si alguno no se puede, ninguno. */
   async generar(pedidos: Pedido[]): Promise<void> {
     await firstValueFrom(this.http.post('/api/comprobantes', pedidos));
+  }
+
+  /** Quita o restaura el recordatorio de todo el mes del servicio, tanto de la factura como del recibo. */
+  async recordar({ servicioId, periodo }: Pendiente, recordar: boolean): Promise<void> {
+    const url = `/api/comprobantes/pendientes/${servicioId}/${periodo}/recordatorio`;
+    await firstValueFrom(recordar ? this.http.put(url, null) : this.http.delete(url));
   }
 }

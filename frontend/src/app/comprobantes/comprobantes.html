@@ -93,6 +93,11 @@
               <td class="px-4 py-2 wrap-anywhere">
                 <span class="block font-semibold">{{ comprobante.empresa }}</span>
                 {{ comprobante.servicio }}
+                @if (comprobante.observacion) {
+                  <span class="block text-on-surface-variant"
+                    >Observación: {{ comprobante.observacion }}</span
+                  >
+                }
                 @if (comprobante.faltantes.length) {
                   <span
                     class="mt-1 block w-fit rounded-sm bg-warning-container px-2 text-on-warning-container"

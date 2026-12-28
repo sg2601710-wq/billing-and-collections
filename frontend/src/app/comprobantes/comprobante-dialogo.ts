@@ -46,7 +46,8 @@ export class ComprobanteDialogo {
   protected readonly error = signal('');
 
   private readonly datos = linkedSignal(() => {
-    const { tipo, nro, fechaEmision, descripcion, montoSinIva, montoTotal } = this.comprobante();
+    const { tipo, nro, fechaEmision, descripcion, montoSinIva, montoTotal, observacion } =
+      this.comprobante();
     return {
       tipo,
       nro: nro ?? '',
@@ -54,6 +55,7 @@ export class ComprobanteDialogo {
       sinIva: montoSinIva ? numero(montoSinIva) : '',
       total: montoTotal ? numero(montoTotal) : '',
       descripcion: descripcion ?? '',
+      observacion: observacion ?? '',
     };
   });
 
@@ -87,9 +89,20 @@ export class ComprobanteDialogo {
     return campo().touched() ? campo().errors()[0]?.message : undefined;
   }
 
-  /** El total anterior ya no corresponde: se calcula al guardar, o se escribe el de ARCA. */
-  protected quitarTotal(): void {
-    this.formulario.total().value.set('');
+  /** El total anterior ya no corresponde. El nuevo se puede reemplazar por el de ARCA. */
+  protected async calcularTotal(sinIva: string): Promise<void> {
+    const total = this.formulario.total().value;
+    total.set('');
+    const neto = leerNumero(sinIva);
+    if (neto === null) {
+      return;
+    }
+    // Si falla queda vacío y se calcula al guardar.
+    const calculado = await this.api.totalConIva(neto).catch(() => '');
+    // Mientras respondía se pudo cambiar el neto o el tipo, o escribir el total.
+    if (calculado && this.esFactura() && leerNumero(this.datos().sinIva) === neto && !total()) {
+      total.set(numero(calculado));
+    }
   }
 
   protected cancelar(evento: Event): void {
@@ -115,7 +128,7 @@ export class ComprobanteDialogo {
 
   private async guardar(): Promise<undefined> {
     this.error.set('');
-    const { tipo, nro, fechaEmision, sinIva, total, descripcion } = this.datos();
+    const { tipo, nro, fechaEmision, sinIva, total, descripcion, observacion } = this.datos();
     try {
       const guardado = await this.api.guardar(this.comprobante(), tipo, {
         nro,
@@ -123,6 +136,7 @@ export class ComprobanteDialogo {
         descripcion,
         montoSinIva: this.esFactura() ? leerNumero(sinIva) : null,
         montoTotal: leerNumero(total),
+        observacion,
       });
       this.guardado.emit(guardado);
       this.dialogo().nativeElement.close();

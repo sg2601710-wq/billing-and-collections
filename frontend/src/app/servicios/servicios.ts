@@ -70,6 +70,7 @@ export class Servicios {
       fechaEmision: hoy(),
       descripcion: servicio.nombre,
       montoSinIva: null,
+      observacion: null,
       montoTotal: null,
       sumaDeuda: false,
       faltantes: [],

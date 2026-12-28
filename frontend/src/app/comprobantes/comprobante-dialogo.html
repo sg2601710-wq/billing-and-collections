@@ -20,7 +20,13 @@
     @if (eligeTipo()) {
       <div>
         <label for="tipo" class="font-semibold">Comprobante</label>
-        <select id="tipo" class="campo mt-1" [formField]="formulario.tipo">
+        <select
+          #tipo
+          id="tipo"
+          class="campo mt-1"
+          [formField]="formulario.tipo"
+          (change)="calcularTotal(tipo.value === 'FACTURA' ? formulario.sinIva().value() : '')"
+        >
           <option value="FACTURA">Factura</option>
           <option value="RECIBO">Recibo</option>
         </select>
@@ -78,12 +84,13 @@
         <div>
           <label for="sin-iva" class="font-semibold">Importe sin IVA</label>
           <input
+            #sinIva
             id="sin-iva"
-            class="campo mt-1 text-right font-mono tabular-nums"
+            class="campo mt-1 font-mono tabular-nums"
             inputmode="decimal"
             autocomplete="off"
             [formField]="formulario.sinIva"
-            (input)="quitarTotal()"
+            (input)="calcularTotal(sinIva.value)"
             [attr.aria-invalid]="!!errorSinIva"
             [attr.aria-describedby]="errorSinIva ? 'error-sin-iva' : null"
           />
@@ -99,7 +106,7 @@
         </label>
         <input
           id="total"
-          class="campo mt-1 text-right font-mono tabular-nums"
+          class="campo mt-1 font-mono tabular-nums"
           inputmode="decimal"
           autocomplete="off"
           [formField]="formulario.total"
@@ -114,7 +121,7 @@
       </div>
       @if (esFactura()) {
         <p id="ayuda-total" class="col-span-2 text-on-surface-variant">
-          Si ARCA indica otro total, escribí ese. Si lo dejás vacío, se calcula con el 21 % de IVA.
+          El total se calcula con el 21 % de IVA. Si ARCA indica otro, corregilo.
         </p>
       }
     </div>
@@ -127,6 +134,18 @@
         rows="3"
         [formField]="formulario.descripcion"
       ></textarea>
+    </div>
+
+    <div>
+      <label for="observacion" class="font-semibold">Observación (opcional)</label>
+      <textarea
+        id="observacion"
+        class="campo mt-1"
+        rows="2"
+        aria-describedby="ayuda-observacion"
+        [formField]="formulario.observacion"
+      ></textarea>
+      <p id="ayuda-observacion" class="mt-1 text-on-surface-variant">Es una nota interna.</p>
     </div>
 
     @if (error()) {
