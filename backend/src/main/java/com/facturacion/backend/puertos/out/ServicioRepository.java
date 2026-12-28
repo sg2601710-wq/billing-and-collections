@@ -13,6 +13,9 @@ public interface ServicioRepository {
 	/** Actualiza el servicio sin cambiarlo de empresa. */
 	void actualizar(Long id, Servicio servicio);
 
+	/** Pasa el servicio a otra empresa, con sus comprobantes. */
+	void cambiarDeEmpresa(Long id, Long empresaId);
+
 	Optional<Servicio> buscar(Long id);
 
 	/** Servicios de la empresa por id, ordenados por nombre. */

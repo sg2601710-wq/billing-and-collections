@@ -23,9 +23,13 @@ class ComprobanteRepositoryJpa implements ComprobanteRepository {
 
 	@Override
 	public void actualizar(Long id, Comprobante comprobante) {
-		ComprobanteEntity guardado = comprobantes.findById(id).orElseThrow();
-		comprobantes.save(ComprobanteMapper.aEntidad(id, guardado.getServicioId(), comprobante,
-				guardado.getArchivosPDF()));
+		reasignar(id, comprobantes.findById(id).orElseThrow().getServicioId(), comprobante);
+	}
+
+	@Override
+	public void reasignar(Long id, Long servicioId, Comprobante comprobante) {
+		comprobantes.save(ComprobanteMapper.aEntidad(id, servicioId, comprobante,
+				comprobantes.findById(id).orElseThrow().getArchivosPDF()));
 	}
 
 	@Override

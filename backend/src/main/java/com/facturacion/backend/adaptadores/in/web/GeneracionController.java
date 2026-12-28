@@ -30,6 +30,11 @@ class GeneracionController {
 		return generacion.pendientes().stream().map(PendienteResponse::de).toList();
 	}
 
+	@GetMapping("/trabajos-sin-comprobante")
+	List<GenerarComprobantes.Trabajo> trabajosSinComprobante() {
+		return generacion.trabajosSinComprobante();
+	}
+
 	record Rechazado(GenerarComprobantes.Pedido pedido, String motivo) {
 	}
 

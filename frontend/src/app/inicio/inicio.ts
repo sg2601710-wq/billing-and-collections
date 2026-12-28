@@ -24,12 +24,14 @@ export class Inicio {
   private readonly api = inject(ComprobantesApi);
 
   protected readonly pendientes = this.api.pendientes();
+  protected readonly trabajos = this.api.trabajosSinComprobante();
   protected readonly incompletos = this.api.cantidadDeIncompletos();
   protected readonly vencidas = this.api.vencidas();
   protected readonly cheques = inject(CobrosApi).cheques();
   protected readonly respaldo = httpResource<{ problema: string | null }>(() => '/api/respaldo');
   private readonly consultas = [
     this.pendientes,
+    this.trabajos,
     this.incompletos,
     this.vencidas,
     this.cheques,
@@ -40,9 +42,11 @@ export class Inicio {
     const fallida = this.consultas.find((consulta) => consulta.error());
     return fallida && mensajeDeError(fallida.error());
   });
+  /** Mensuales y trabajos eventuales. */
   protected readonly porGenerar = computed(() =>
-    this.pendientes.hasValue()
-      ? this.pendientes.value().filter(({ sinRecordatorio }) => !sinRecordatorio).length
+    this.pendientes.hasValue() && this.trabajos.hasValue()
+      ? this.pendientes.value().filter(({ sinRecordatorio }) => !sinRecordatorio).length +
+        this.trabajos.value().length
       : null,
   );
   protected readonly porCompletar = computed(() =>

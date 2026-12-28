@@ -36,6 +36,10 @@
     <p role="alert" class="mensaje-error mt-4">{{ error() }}</p>
   }
 
+  <button type="button" class="boton mt-4" (click)="abrir('reasignar')">
+    Cambiar empresa o servicio
+  </button>
+
   @if (!comprobante.estado) {
     <p class="mt-6">
       Falta completarlo, así que todavía no suma deuda. Completalo desde
@@ -155,7 +159,13 @@
                       <tbody>
                         @for (aporte of aplicacion.aportes; track $index) {
                           <tr>
-                            <td class="pr-6">{{ fechaCorta(aporte.fecha) }}</td>
+                            <td class="pr-6">
+                              <a
+                                [routerLink]="['/pagos', aporte.pagoId]"
+                                class="font-semibold text-primary underline"
+                                >{{ fechaCorta(aporte.fecha) }}</a
+                              >
+                            </td>
                             <td class="pr-6 text-right font-mono tabular-nums">
                               {{ importe(aporte.recibido) }}
                             </td>
@@ -175,6 +185,27 @@
             </div>
             @if (aplicacion.vigente) {
               <div class="flex shrink-0 gap-2">
+                @if (aplicacion.origen.pagoId) {
+                  <a
+                    class="boton"
+                    [routerLink]="['/pagos', aplicacion.origen.pagoId]"
+                    [attr.aria-label]="'Ver ' + aplicacion.medio"
+                    >Ver pago</a
+                  >
+                }
+                <button
+                  type="button"
+                  class="boton"
+                  [attr.aria-label]="
+                    'Pasar a otro comprobante: ' +
+                    aplicacion.medio +
+                    ', ' +
+                    importe(aplicacion.importe)
+                  "
+                  (click)="trasladarPago(aplicacion)"
+                >
+                  Pasar a otro
+                </button>
                 <button
                   type="button"
                   class="boton"
@@ -196,6 +227,13 @@
                   Deshacer
                 </button>
               </div>
+            } @else {
+              <a
+                class="boton shrink-0"
+                [routerLink]="['/pagos', aplicacion.origen.pagoId]"
+                [attr.aria-label]="'Ver ' + aplicacion.medio"
+                >Ver pago</a
+              >
             }
           </li>
         } @empty {
@@ -265,6 +303,13 @@
         [cuit]="comprobante.cuit"
         [elegido]="comprobante.id"
         (guardado)="actualizar($event)"
+        (cerrado)="abierto.set(null)"
+      />
+    }
+    @case ('reasignar') {
+      <app-reasignar-dialogo
+        [comprobante]="comprobante"
+        (guardado)="reasignado($event)"
         (cerrado)="abierto.set(null)"
       />
     }

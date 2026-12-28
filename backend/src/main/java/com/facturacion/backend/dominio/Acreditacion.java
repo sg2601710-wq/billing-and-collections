@@ -25,6 +25,11 @@ public class Acreditacion {
 		this(comprobante, montoAplicado, fecha, false);
 	}
 
+	/** El dominio no tiene ids: cada comprobante se reconoce por su tipo y número. */
+	boolean cubreA(Comprobante otro) {
+		return comprobante.identificacion().equals(otro.identificacion());
+	}
+
 	static BigDecimal sumar(List<Acreditacion> acreditaciones) {
 		return acreditaciones.stream().map(Acreditacion::getMontoAplicado).reduce(BigDecimal.ZERO, BigDecimal::add);
 	}

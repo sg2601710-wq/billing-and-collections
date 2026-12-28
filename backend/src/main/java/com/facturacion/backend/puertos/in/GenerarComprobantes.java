@@ -24,6 +24,14 @@ public interface GenerarComprobantes {
 	 */
 	List<Pendiente> pendientes();
 
+	/** @param soloFactura la empresa es eventual (RN-013) */
+	record Trabajo(Long empresaId, String empresa, String cuit, Long servicioId, String servicio,
+			boolean soloFactura) {
+	}
+
+	/** Los trabajos eventuales registrados que todavía no tienen comprobante, por empresa (RF-004). */
+	List<Trabajo> trabajosSinComprobante();
+
 	/** Cada uno es una transacción, así que si uno falla se conservan los ya generados (RNF-07). */
 	void generar(Pedido pedido);
 

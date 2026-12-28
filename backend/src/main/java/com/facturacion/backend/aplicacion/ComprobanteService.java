@@ -2,6 +2,7 @@ package com.facturacion.backend.aplicacion;
 
 import com.facturacion.backend.dominio.Acreditacion;
 import com.facturacion.backend.dominio.Comprobante;
+import com.facturacion.backend.dominio.Efectivo;
 import com.facturacion.backend.dominio.Empresa;
 import com.facturacion.backend.dominio.EstadoComprobante;
 import com.facturacion.backend.dominio.Pago;
@@ -183,11 +184,54 @@ class ComprobanteService implements GestionarComprobantes {
 	@Override
 	public void eliminar(Long empresaId, Long servicioId, Long id) {
 		servicios.buscar(empresaId, servicioId);
-		buscar(servicioId, id);
-		if (!pagos.listarPorComprobante(id).isEmpty()) {
-			throw new ReglaDeNegocioException("No se puede eliminar porque tiene pagos registrados.");
-		}
+		Comprobante comprobante = buscar(servicioId, id);
+		pagos.listarPorComprobante(id).forEach((pagoId, pago) -> {
+			if (pago instanceof Efectivo && pago.esExclusivoDe(comprobante)) {
+				pagos.eliminar(pagoId);
+			} else {
+				pago.quitarAplicaciones(comprobante);
+				pagos.actualizar(pagoId, pago);
+			}
+		});
 		comprobantes.eliminar(id);
+	}
+
+	@Override
+	public void reasignar(Long empresaId, Long id, Long empresaDestinoId, Long servicioDestinoId, boolean confirmada) {
+		Registrado registrado = buscarRegistrado(empresaId, id);
+		Comprobante comprobante = registrado.comprobante();
+		Empresa destino = empresas.buscar(empresaDestinoId);
+		boolean eventual = comprobante.getPeriodo() == null;
+		if (eventual ? empresaDestinoId.equals(empresaId) : registrado.servicioId().equals(servicioDestinoId)) {
+			throw new ReglaDeNegocioException("El comprobante ya está ahí. Elegí otro destino.");
+		}
+		// Antes de cambiarlos, porque los pagos identifican a su empresa por el nombre y el CUIT.
+		Map<Long, Pago> suyos = pagos.listarPorComprobante(id);
+		if (eventual) {
+			pasarTrabajo(registrado, empresaDestinoId, destino);
+		} else {
+			servicios.buscar(empresaDestinoId, servicioDestinoId).verificarQueRecibe(comprobante, confirmada);
+		}
+		comprobante.reasignar(destino, LocalDate.now());
+		comprobantes.reasignar(id, eventual ? registrado.servicioId() : servicioDestinoId, comprobante);
+		suyos.forEach((pagoId, pago) -> {
+			if (pago.esExclusivoDe(comprobante)) {
+				pago.setEmpresa(destino);
+				pagos.actualizar(pagoId, pago);
+			}
+		});
+	}
+
+	private void pasarTrabajo(Registrado registrado, Long empresaDestinoId, Empresa destino) {
+		if (destino.isEsEventual() && registrado.comprobante().tipo() == TipoComprobante.RECIBO) {
+			throw new ReglaDeNegocioException("A las empresas eventuales se les hace factura.");
+		}
+		Servicio trabajo = servicios.buscar(registrado.empresaId(), registrado.servicioId());
+		if (servicios.listar(empresaDestinoId).values().stream().anyMatch(trabajo::seRepiteCon)) {
+			throw new ReglaDeNegocioException("«" + destino.getNombre() + "» ya tiene un servicio llamado «"
+					+ trabajo.getNombre() + "». Cambiale el nombre a uno de los dos.");
+		}
+		repositorioDeServicios.cambiarDeEmpresa(registrado.servicioId(), empresaDestinoId);
 	}
 
 	@Override
@@ -264,11 +308,15 @@ class ComprobanteService implements GestionarComprobantes {
 	}
 
 	private void cambiar(Long empresaId, Long id, Consumer<Registrado> cambio) {
-		Registrado registrado = listar(empresaId).stream().filter(otro -> otro.id().equals(id)).findFirst()
-				.orElseThrow(() -> new NoEncontradoException(
-						"El comprobante no existe o fue eliminado. Actualizá el listado."));
+		Registrado registrado = buscarRegistrado(empresaId, id);
 		cambio.accept(registrado);
 		comprobantes.actualizar(id, registrado.comprobante());
+	}
+
+	private Registrado buscarRegistrado(Long empresaId, Long id) {
+		return listar(empresaId).stream().filter(otro -> otro.id().equals(id)).findFirst()
+				.orElseThrow(() -> new NoEncontradoException(
+						"El comprobante no existe o fue eliminado. Actualizá el listado."));
 	}
 
 	private Comprobante buscar(Long servicioId, Long id) {

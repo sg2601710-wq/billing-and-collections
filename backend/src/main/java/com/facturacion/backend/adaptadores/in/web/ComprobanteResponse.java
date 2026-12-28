@@ -79,7 +79,8 @@ record ComprobanteResponse(Long id, Long empresaId, String empresa, String cuit,
 	/** Por ejemplo, «Transferencia 9001». */
 	static String medio(Pago pago, LocalDate cierre) {
 		return switch (pago) {
-			case Transferencia transferencia -> "Transferencia " + transferencia.getNroOperacion();
+			case Transferencia transferencia -> "Transferencia " + transferencia.getNroOperacion()
+					+ (transferencia.estaVigente(cierre) ? "" : " (cancelada)");
 			case Cheque cheque -> "Cheque " + cheque.getNroCheque() + (cheque.estaVigente(cierre) ? "" : " (rechazado)");
 			default -> "Efectivo";
 		};

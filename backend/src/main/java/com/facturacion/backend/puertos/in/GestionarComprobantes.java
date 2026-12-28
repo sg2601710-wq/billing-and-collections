@@ -76,7 +76,16 @@ public interface GestionarComprobantes {
 	/** Completa o corrige el comprobante y lo devuelve como quedó. */
 	Registrado modificar(Long empresaId, Long servicioId, Long id, Datos datos);
 
+	/**
+	 * Lo que cubrían sus pagos queda disponible. El efectivo que solo cubría este comprobante se elimina con él (RF-009).
+	 */
 	void eliminar(Long empresaId, Long servicioId, Long id);
+
+	/**
+	 * Lo pasa a otra empresa o a otro servicio, con sus pagos y PDF. Un trabajo eventual pasa entero, así que no lleva
+	 * servicio de destino (RF-004 y RF-028).
+	 */
+	void reasignar(Long empresaId, Long id, Long empresaDestinoId, Long servicioDestinoId, boolean confirmada);
 
 	void registrarRetencion(Long empresaId, Long id, DatosDeRetencion datos);
 

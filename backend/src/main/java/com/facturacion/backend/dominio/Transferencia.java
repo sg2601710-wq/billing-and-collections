@@ -31,6 +31,13 @@ public class Transferencia extends Pago {
 			List<Acreditacion> acreditaciones, LocalDate hoy, String nroOperacion, Banco bancoOrigen, Banco bancoDestino,
 			TipoCuenta tipoCuenta) {
 		verificarRecibido(fecha, monto, acreditaciones, hoy);
+		Transferencia transferencia = new Transferencia(empresa, fecha, monto, hoy, BigDecimal.ZERO, acreditaciones,
+				nroOperacion, bancoOrigen, bancoDestino, tipoCuenta);
+		transferencia.cargarDatos(nroOperacion, bancoOrigen, bancoDestino, tipoCuenta);
+		return transferencia;
+	}
+
+	public void cargarDatos(String nroOperacion, Banco bancoOrigen, Banco bancoDestino, TipoCuenta tipoCuenta) {
 		if (nroOperacion == null || nroOperacion.isBlank()) {
 			throw new ReglaDeNegocioException("Ingresá el número de operación.");
 		}
@@ -40,8 +47,27 @@ public class Transferencia extends Pago {
 		if (tipoCuenta == null) {
 			throw new ReglaDeNegocioException("Elegí el tipo de cuenta de destino.");
 		}
-		return new Transferencia(empresa, fecha, monto, hoy, BigDecimal.ZERO, acreditaciones, nroOperacion.strip(),
-				bancoOrigen, bancoDestino, tipoCuenta);
+		this.nroOperacion = nroOperacion.strip();
+		this.bancoOrigen = bancoOrigen;
+		this.bancoDestino = bancoDestino;
+		this.tipoCuenta = tipoCuenta;
+	}
+
+	/** El banco la revirtió. Conserva las acreditaciones, que dejan de contar desde ese día (RN-170 a RN-173). */
+	public void cancelar(LocalDate hoy) {
+		if (fechaCancelacion != null) {
+			throw new ReglaDeNegocioException("La transferencia ya está cancelada. Actualizá la pantalla.");
+		}
+		fechaCancelacion = hoy;
+	}
+
+	/** Corrige una cancelación errónea. Vuelve a contar con las acreditaciones indicadas; el resto queda como anticipo. */
+	public Transferencia sinCancelacion(List<Acreditacion> acreditaciones) {
+		if (fechaCancelacion == null) {
+			throw new ReglaDeNegocioException("La transferencia no está cancelada. Actualizá la pantalla.");
+		}
+		return new Transferencia(getEmpresa(), getFechaPago(), getMonto(), getFechaRegistro(), getMontoDescartado(),
+				acreditaciones, nroOperacion, bancoOrigen, bancoDestino, tipoCuenta);
 	}
 
 	@Override

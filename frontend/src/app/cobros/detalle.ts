@@ -1,5 +1,6 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { ReasignarDialogo } from '../comprobantes/reasignar-dialogo';
 import { ConfirmarEliminacion } from '../confirmar-eliminacion';
 import { sePuedeCobrar, titulo } from '../comprobantes/comprobantes-api';
 import { aCentavos, fechaCorta, importe, mes } from '../formato';
@@ -12,11 +13,19 @@ import { ImporteDialogo, PedidoDeImporte } from './importe-dialogo';
 /** Todo lo que cubre un comprobante, para consultarlo y corregirlo. */
 @Component({
   selector: 'app-detalle',
-  imports: [AnticiposDialogo, CobroDialogo, ConfirmarEliminacion, ImporteDialogo, RouterLink],
+  imports: [
+    AnticiposDialogo,
+    CobroDialogo,
+    ConfirmarEliminacion,
+    ImporteDialogo,
+    ReasignarDialogo,
+    RouterLink,
+  ],
   templateUrl: './detalle.html',
 })
 export class DetalleDeComprobante {
   private readonly api = inject(CobrosApi);
+  private readonly router = inject(Router);
 
   /** Vienen de la dirección de la página. */
   readonly empresaId = input.required<string>();
@@ -32,7 +41,7 @@ export class DetalleDeComprobante {
   protected readonly sePuedeCobrar = sePuedeCobrar;
   protected readonly aviso = signal('');
   protected readonly error = signal('');
-  protected readonly abierto = signal<'cobro' | 'anticipos' | null>(null);
+  protected readonly abierto = signal<'cobro' | 'anticipos' | 'reasignar' | null>(null);
   protected readonly pedido = signal<PedidoDeImporte | null>(null);
   protected readonly aQuitar = signal<{
     nombre: string;
@@ -51,7 +60,7 @@ export class DetalleDeComprobante {
     this.detalle.reload();
   }
 
-  protected abrir(dialogo: 'cobro' | 'anticipos'): void {
+  protected abrir(dialogo: 'cobro' | 'anticipos' | 'reasignar'): void {
     this.limpiar();
     this.abierto.set(dialogo);
   }
@@ -68,6 +77,30 @@ export class DetalleDeComprobante {
       guardar: ({ importe }) =>
         this.api.corregirAplicacion(this.comprobante(), aplicacion, importe),
       aviso: 'Se corrigió el importe aplicado.',
+    });
+  }
+
+  protected trasladarPago(aplicacion: Aplicacion): void {
+    this.limpiar();
+    this.pedido.set({
+      titulo: `Pasar ${this.nombre(aplicacion)} a otro comprobante`,
+      boton: 'Pasar',
+      etiqueta: 'Importe que se pasa',
+      inicial: aplicacion.importe,
+      ayuda:
+        'Tiene que ser de esta empresa o de otra con el mismo CUIT. El cambio rige desde la fecha original.',
+      conDestino: this.comprobante().tipo,
+      guardar: (datos) => this.api.trasladarAplicacion(this.comprobante(), aplicacion, datos),
+      aviso: 'Se pasó el pago al otro comprobante.',
+    });
+  }
+
+  protected reasignado(empresaId: number): void {
+    // Al cambiar de dirección se vuelve a cargar todo, y el diálogo no llega a avisar que se cerró.
+    this.abierto.set(null);
+    this.actualizar('Se cambió la empresa o el servicio.');
+    this.router.navigate(['/empresas', empresaId, 'comprobantes', this.comprobanteId()], {
+      replaceUrl: true,
     });
   }
 
@@ -115,7 +148,7 @@ export class DetalleDeComprobante {
       etiqueta: 'Importe que se pasa',
       inicial: retencion.importe,
       ayuda: 'Podés pasar una parte. Conserva la fecha en que se registró.',
-      conDestino: true,
+      conDestino: this.comprobante().tipo,
       guardar: (datos) => this.api.trasladarRetencion(this.comprobante(), indice, retencion, datos),
       aviso: 'Se pasó la retención al otro comprobante.',
     });

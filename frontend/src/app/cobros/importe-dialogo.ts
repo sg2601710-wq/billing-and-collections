@@ -10,6 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { applyWhen, FieldTree, form, FormField, FormRoot, validate } from '@angular/forms/signals';
+import { TipoComprobante } from '../honorarios/honorarios-api';
 import { esImporteValido, leerNumero, numero } from '../formato';
 import { esConfirmable, mensajeDeError } from '../mensaje-de-error';
 
@@ -32,8 +33,8 @@ export interface PedidoDeImporte {
   ayuda?: string;
   /** Pide el número de certificado de una retención, con este valor inicial. */
   certificado?: string;
-  /** Pide el tipo y el número de otro comprobante. */
-  conDestino?: boolean;
+  /** Pide el tipo y el número de otro comprobante, con este tipo inicial. */
+  conDestino?: TipoComprobante;
   guardar: (datos: DatosDelImporte) => Promise<void>;
   /** Para mostrar después de guardar. */
   aviso: string;
@@ -64,7 +65,7 @@ export class ImporteDialogo {
   private readonly datos = linkedSignal(() => ({
     importe: this.pedido().inicial ? numero(this.pedido().inicial!, 2) : '',
     nroCertificado: this.pedido().certificado ?? '',
-    tipo: 'FACTURA',
+    tipo: this.pedido().conDestino ?? 'FACTURA',
     nro: '',
   }));
 

@@ -1,10 +1,10 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ComprobanteDialogo } from '../comprobantes/comprobante-dialogo';
-import { Comprobante } from '../comprobantes/comprobantes-api';
+import { Comprobante, comprobanteDelTrabajo } from '../comprobantes/comprobantes-api';
 import { ConfirmarEliminacion } from '../confirmar-eliminacion';
 import { EmpresasApi } from '../empresas/empresas-api';
-import { hoy, mes, meses } from '../formato';
+import { mes, meses } from '../formato';
 import { mensajeDeError } from '../mensaje-de-error';
 import { ServicioDialogo } from './servicio-dialogo';
 import { Servicio, ServiciosApi } from './servicios-api';
@@ -57,31 +57,15 @@ export class Servicios {
   protected generarComprobante(servicio: Servicio): void {
     this.aviso.set('');
     const { id, nombre, cuit } = this.empresa()!;
-    this.aGenerar.set({
-      id: null,
-      empresaId: id,
-      empresa: nombre,
-      cuit,
-      servicioId: servicio.id,
-      servicio: servicio.nombre,
-      tipo: 'FACTURA',
-      periodo: null,
-      nro: null,
-      fechaEmision: hoy(),
-      descripcion: servicio.nombre,
-      montoSinIva: null,
-      observacion: null,
-      montoTotal: null,
-      sumaDeuda: false,
-      faltantes: [],
-      saldo: null,
-      estado: null,
-      vencimiento: null,
-      diasVencido: null,
-      fechaDePago: null,
-      excedente: null,
-      pagos: [],
-    });
+    this.aGenerar.set(
+      comprobanteDelTrabajo({
+        empresaId: id,
+        empresa: nombre,
+        cuit,
+        servicioId: servicio.id,
+        servicio: servicio.nombre,
+      }),
+    );
   }
 
   protected comprobanteGenerado({ tipo, servicio, faltantes }: Comprobante): void {

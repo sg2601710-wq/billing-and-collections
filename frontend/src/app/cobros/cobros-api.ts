@@ -91,7 +91,7 @@ export interface Aplicacion {
   esAnticipo: boolean;
   vigente: boolean;
   /** Los cobros que formaban el saldo en efectivo. */
-  aportes: { fecha: string; recibido: string; aporte: string; aplicado: string }[];
+  aportes: { pagoId: number; fecha: string; recibido: string; aporte: string; aplicado: string }[];
 }
 
 export interface Retencion {
@@ -109,6 +109,53 @@ export interface Detalle {
   admiteAceptarDiferencia: boolean;
   aplicaciones: Aplicacion[];
   retenciones: Retencion[];
+}
+
+/** Los datos de cada medio de pago faltan en los demás. */
+export interface Pago {
+  id: number;
+  empresaId: number;
+  empresa: string;
+  /** Por ejemplo, «Transferencia 9001». */
+  medio: string;
+  tipo: Medio;
+  fecha: string;
+  monto: string;
+  disponible: string;
+  descartado: string;
+  /** Falso si está rechazado o cancelado. */
+  vigente: boolean;
+  nroOperacion: string | null;
+  bancoOrigen: string | null;
+  bancoDestino: string | null;
+  tipoCuenta: string | null;
+  fechaCancelacion: string | null;
+  nroCheque: string | null;
+  cuitEmisor: string | null;
+  /** El comprobante, por ejemplo, es «la factura 6261». */
+  aplicaciones: {
+    comprobante: string;
+    empresa: string;
+    fecha: string;
+    importe: string;
+    esAnticipo: boolean;
+  }[];
+}
+
+/** Según el medio de pago, algunos datos no se usan. */
+export interface DatosDePago {
+  fecha: string;
+  monto: string;
+  /** Lo que sigue cubriendo de cada comprobante, en el orden en que vinieron. */
+  aplicaciones: string[];
+  nroOperacion: string;
+  bancoOrigenId: string;
+  bancoDestinoId: string;
+  tipoCuenta: string | null;
+  nroCheque: string;
+  cuitEmisor: string;
+  /** Guardar aunque la fecha sea anterior a la emisión de un comprobante. */
+  confirmada: boolean;
 }
 
 /** Pago con algo sin aplicar o descartado. */
@@ -282,5 +329,43 @@ export class CobrosApi {
   async aceptarDiferencia(comprobante: Comprobante, aceptar: boolean): Promise<void> {
     const direccion = `${url(comprobante)}/diferencia-aceptada`;
     await firstValueFrom(aceptar ? this.http.put(direccion, null) : this.http.delete(direccion));
+  }
+
+  /** Pasa lo aplicado, o una parte, a otro comprobante de la empresa o de otra con el mismo CUIT. */
+  async trasladarAplicacion(
+    comprobante: Comprobante,
+    { origen, desde, esAnticipo }: Aplicacion,
+    destino: { tipo: string; nro: string; importe: string },
+  ): Promise<void> {
+    const { tipo, nro, importe } = destino;
+    await firstValueFrom(
+      this.http.post(`${url(comprobante)}/aplicaciones/traslado`, {
+        origen,
+        desde,
+        esAnticipo,
+        tipo,
+        nro,
+        importe,
+      }),
+    );
+  }
+
+  /** Se llama al crear el componente. */
+  pago(id: Signal<string>): HttpResourceRef<Pago | undefined> {
+    return httpResource<Pago>(() => `/api/pagos/${id()}`);
+  }
+
+  async corregirPago(id: number, datos: DatosDePago): Promise<void> {
+    await firstValueFrom(this.http.put(`/api/pagos/${id}`, datos));
+  }
+
+  async eliminarPago(id: number): Promise<void> {
+    await firstValueFrom(this.http.delete(`/api/pagos/${id}`));
+  }
+
+  /** Marca que el banco revirtió la transferencia, o quita esa marca. */
+  async cancelarTransferencia(id: number, cancelar: boolean): Promise<void> {
+    const direccion = `/api/pagos/${id}/cancelacion`;
+    await firstValueFrom(cancelar ? this.http.put(direccion, null) : this.http.delete(direccion));
   }
 }

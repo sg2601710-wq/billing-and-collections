@@ -199,9 +199,73 @@ class PagoTest {
 				MARZO_31);
 	}
 
+	@Test
+	void reducirUnaTransferenciaRestituyeLoQueNoAlcanza() { // RF-010: de $100.000 a $70.000 con $80.000 aplicados
+		Transferencia pago = transferencia("1", "Macro", "100000");
+		pago.aplicar(recibo("1", MARZO_31), new BigDecimal("80000"), MARZO_31, false);
+		pago.corregir(MARZO_31, new BigDecimal("70000"), List.of(new BigDecimal("80000")), MARZO_31, false);
+		assertEquals(0, pago.disponible().signum());
+		assertEquals(new BigDecimal("70000"), pago.getAcreditaciones().getFirst().getMontoAplicado());
+	}
+
+	@Test
+	void conVariosComprobantesSeEligeDeDondeSacar() { // RF-010
+		Transferencia pago = transferencia("1", "Macro", "100");
+		pago.aplicar(recibo("1", MARZO_31), new BigDecimal("50"), MARZO_31, false);
+		pago.aplicar(recibo("2", MARZO_31), new BigDecimal("30"), MARZO_31, false);
+		pago.descartar(new BigDecimal("15"));
+		assertThrows(ReglaDeNegocioException.class, () -> pago.corregir(MARZO_31, new BigDecimal("70"),
+				List.of(new BigDecimal("50"), new BigDecimal("30")), MARZO_31, false));
+		pago.corregir(MARZO_31, new BigDecimal("70"), List.of(new BigDecimal("50"), new BigDecimal("15")), MARZO_31, false);
+		assertEquals(new BigDecimal("5"), pago.getMontoDescartado());
+		assertEquals(0, pago.disponible().signum());
+	}
+
+	@Test
+	void corregirLaFechaCambiaDesdeCuandoCuenta() { // RF-008
+		LocalDate marzo30 = MARZO_31.minusDays(1);
+		LocalDate abril2 = MARZO_31.plusDays(2);
+		Transferencia pago = Transferencia.recibir(new Empresa("Empresa"), abril2, new BigDecimal("50"),
+				List.of(new Acreditacion(recibo("1", MARZO_31), new BigDecimal("40"), abril2)), abril2, "1",
+				new Banco("Macro"), new Banco("Macro"), TipoCuenta.CUENTA_AHORRO);
+		pago.aplicar(recibo("2", MARZO_31), new BigDecimal("4"), abril2, true);
+		List<BigDecimal> iguales = List.of(new BigDecimal("40"), new BigDecimal("4"));
+		assertTrue(assertThrows(ReglaDeNegocioException.class,
+				() -> pago.corregir(marzo30, new BigDecimal("50"), iguales, abril2, false)).isConfirmable());
+		pago.corregir(marzo30, new BigDecimal("50"), iguales, abril2, true);
+		assertEquals(marzo30, pago.getAcreditaciones().getFirst().getFecha());
+		assertEquals(abril2, pago.getAcreditaciones().getLast().getFecha());
+		assertEquals(new BigDecimal("10"), pago.disponible(marzo30));
+	}
+
+	@Test
+	void laFechaDeCobroFuturaDeUnChequeNoDemoraElPago() { // RN-028
+		Cheque cheque = cheque();
+		cheque.corregir(MARZO_31.plusDays(20), new BigDecimal("40000"), List.of(new BigDecimal("40000")), MARZO_31, true);
+		assertEquals(MARZO_31.plusDays(20), cheque.getFechaPago());
+		assertEquals(MARZO_31, cheque.getAcreditaciones().getFirst().getFecha());
+	}
+
+	@Test
+	void unaTransferenciaCanceladaDejaDeContarDesdeEseDia() { // RN-171 y RN-172
+		Transferencia pago = transferencia("1", "Macro", "150");
+		pago.aplicar(recibo("1", MARZO_31), new BigDecimal("100"), MARZO_31, false);
+		pago.cancelar(MARZO_31.plusDays(3));
+		assertTrue(pago.estaVigente(MARZO_31.plusDays(2)));
+		assertEquals(0, pago.disponible(MARZO_31.plusDays(3)).signum());
+		assertThrows(ReglaDeNegocioException.class, () -> pago.cancelar(MARZO_31.plusDays(4)));
+	}
+
+	private static Recibo recibo(String nro, LocalDate emision) {
+		Recibo recibo = new Recibo();
+		recibo.setNro(nro);
+		recibo.setFechaEmision(emision);
+		return recibo;
+	}
+
 	private static Cheque cheque() {
 		return Cheque.recibir(new Empresa("Empresa"), MARZO_31.plusDays(10), new BigDecimal("40000"),
-				List.of(new Acreditacion(new Recibo(), new BigDecimal("40000"), MARZO_31)), MARZO_31, "55", "20123456783",
+				List.of(new Acreditacion(recibo("9", MARZO_31), new BigDecimal("40000"), MARZO_31)), MARZO_31, "55", "20123456783",
 				new Banco("Macro"));
 	}
 

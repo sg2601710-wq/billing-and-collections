@@ -12,7 +12,14 @@ import { fecha, importe, leerNumero, mes, numero } from '../formato';
 import { HonorarioDialogo } from '../honorarios/honorario-dialogo';
 import { urlDeHonorarios } from '../honorarios/honorarios-api';
 import { mensajeDeError } from '../mensaje-de-error';
-import { ComprobantesApi, Pendiente } from './comprobantes-api';
+import { ComprobanteDialogo } from './comprobante-dialogo';
+import {
+  Comprobante,
+  comprobanteDelTrabajo,
+  ComprobantesApi,
+  Pendiente,
+  Trabajo,
+} from './comprobantes-api';
 
 /** Lo que se eligió o escribió en una fila. Lo que falta conserva el valor propuesto. */
 interface Cambios {
@@ -28,7 +35,7 @@ function idDe({ servicioId, tipo, periodo }: Pick<Pendiente, 'servicioId' | 'tip
 
 @Component({
   selector: 'app-generar-comprobantes',
-  imports: [HonorarioDialogo, RouterLink],
+  imports: [ComprobanteDialogo, HonorarioDialogo, RouterLink],
   templateUrl: './generar-comprobantes.html',
 })
 export class GenerarComprobantes {
@@ -37,7 +44,10 @@ export class GenerarComprobantes {
   private readonly elemento = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly pendientes = this.api.pendientes();
-  protected readonly errorDeCarga = computed(() => mensajeDeError(this.pendientes.error()));
+  protected readonly trabajos = this.api.trabajosSinComprobante();
+  protected readonly errorDeCarga = computed(() =>
+    mensajeDeError(this.pendientes.error() ?? this.trabajos.error()),
+  );
 
   /** Por fila, para conservarlo al actualizar el listado. */
   private readonly cambios = signal<Record<string, Cambios>>({});
@@ -106,6 +116,8 @@ export class GenerarComprobantes {
   protected readonly seGenero = signal(false);
   protected readonly error = signal('');
   protected readonly generando = signal(false);
+  /** Trabajo eventual con el formulario abierto y su comprobante, con los datos que se proponen. */
+  protected readonly aGenerar = signal<{ trabajo: Trabajo; comprobante: Comprobante } | null>(null);
   /** Fila para la que se carga un honorario. */
   protected readonly honorarioDe = signal<Pendiente | null>(null);
   protected readonly urlDelHonorario = computed(() => {
@@ -125,6 +137,29 @@ export class GenerarComprobantes {
         this.cambiar(id, { elegido });
       }
     }
+  }
+
+  protected generarTrabajo(trabajo: Trabajo): void {
+    this.aviso.set('');
+    this.error.set('');
+    this.aGenerar.set({ trabajo, comprobante: comprobanteDelTrabajo(trabajo) });
+  }
+
+  protected trabajoGenerado({ tipo, servicio, faltantes }: Comprobante): void {
+    this.seGenero.set(faltantes.length > 0);
+    this.aviso.set(
+      `Se generó ${tipo === 'FACTURA' ? 'la factura' : 'el recibo'} de «${servicio}». ` +
+        (faltantes.length
+          ? `Falta: ${new Intl.ListFormat('es').format(faltantes)}.`
+          : 'Está completo.'),
+    );
+    this.trabajos.reload();
+    scrollTo({ top: 0 });
+  }
+
+  protected reintentar(): void {
+    this.pendientes.reload();
+    this.trabajos.reload();
   }
 
   protected cargarHonorario(pendiente: Pendiente): void {

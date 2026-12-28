@@ -1,10 +1,14 @@
 package com.facturacion.backend.adaptadores.in.web;
 
 import com.facturacion.backend.dominio.Acreditacion;
+import com.facturacion.backend.dominio.Banco;
 import com.facturacion.backend.dominio.Cheque;
 import com.facturacion.backend.dominio.Comprobante;
 import com.facturacion.backend.dominio.EstadoCheque;
 import com.facturacion.backend.dominio.Pago;
+import com.facturacion.backend.dominio.TipoComprobante;
+import com.facturacion.backend.dominio.TipoCuenta;
+import com.facturacion.backend.dominio.Transferencia;
 import com.facturacion.backend.puertos.in.RegistrarCobros;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -27,6 +31,7 @@ class CobroController {
 
 	private static final String DE_LA_EMPRESA = "/api/empresas/{empresaId}/cobros";
 	private static final String COMPROBANTE = "/api/empresas/{empresaId}/comprobantes/{comprobanteId}";
+	private static final String PAGO = "/api/pagos/{pagoId}";
 	private static final String CHEQUE = "/api/cheques/{id}";
 
 	private final RegistrarCobros cobros;
@@ -161,7 +166,7 @@ class CobroController {
 				.map(importes -> importes.stream().map(HonorariosResponse::texto).toList()).orElse(null));
 	}
 
-	record AporteResponse(LocalDate fecha, String recibido, String aporte, String aplicado) {
+	record AporteResponse(Long pagoId, LocalDate fecha, String recibido, String aporte, String aplicado) {
 	}
 
 	record AplicadaResponse(RegistrarCobros.Origen origen, String empresa, String medio, LocalDate fechaDelPago,
@@ -202,7 +207,7 @@ class CobroController {
 				pago == null ? null : pago.getFechaPago(), pago == null ? null : HonorariosResponse.texto(pago.getMonto()),
 				aplicacion.fecha(), aplicacion.desde(), HonorariosResponse.texto(aplicacion.importe()),
 				aplicacion.esAnticipo(), pago == null || pago.estaVigente(LocalDate.now()),
-				aplicacion.aportes().stream().map(aporte -> new AporteResponse(aporte.fecha(),
+				aplicacion.aportes().stream().map(aporte -> new AporteResponse(aporte.pagoId(), aporte.fecha(),
 						HonorariosResponse.texto(aporte.recibido()), HonorariosResponse.texto(aporte.aporte()),
 						HonorariosResponse.texto(aporte.aplicado()))).toList());
 	}
@@ -237,9 +242,78 @@ class CobroController {
 				.toList();
 	}
 
-	@PutMapping("/api/pagos/{pagoId}/descarte")
+	@PutMapping(PAGO + "/descarte")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void descartar(@PathVariable Long pagoId, @RequestParam BigDecimal importe) {
 		cobros.descartar(pagoId, importe);
+	}
+
+	record TrasladoDePagoRequest(RegistrarCobros.Origen origen, LocalDate desde, boolean esAnticipo, BigDecimal importe,
+			TipoComprobante tipo, String nro) {
+	}
+
+	@PostMapping(COMPROBANTE + "/aplicaciones/traslado")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void trasladarAplicacion(@PathVariable Long empresaId, @PathVariable Long comprobanteId,
+			@RequestBody TrasladoDePagoRequest traslado) {
+		cobros.trasladarAplicacion(empresaId, comprobanteId, traslado.origen(), traslado.desde(), traslado.esAnticipo(),
+				traslado.importe(), traslado.tipo(), traslado.nro());
+	}
+
+	/** @param comprobante por ejemplo, «la factura 6261» */
+	record CubiertoResponse(String comprobante, String empresa, LocalDate fecha, String importe, boolean esAnticipo) {
+	}
+
+	/** Los datos de cada medio de pago faltan en los demás. */
+	record PagoResponse(Long id, Long empresaId, String empresa, String medio, String tipo, LocalDate fecha, String monto,
+			String disponible, String descartado, boolean vigente, String nroOperacion, String bancoOrigen,
+			String bancoDestino, TipoCuenta tipoCuenta, LocalDate fechaCancelacion, String nroCheque, String cuitEmisor,
+			List<CubiertoResponse> aplicaciones) {
+	}
+
+	@GetMapping(PAGO)
+	PagoResponse detallarPago(@PathVariable Long pagoId) {
+		RegistrarCobros.DetalleDePago detalle = cobros.detallarPago(pagoId);
+		Pago pago = detalle.pago();
+		Transferencia transferencia = pago instanceof Transferencia otra ? otra : null;
+		Cheque cheque = pago instanceof Cheque otro ? otro : null;
+		Banco origen = transferencia != null ? transferencia.getBancoOrigen() : cheque != null ? cheque.getBancoOrigen() : null;
+		return new PagoResponse(pagoId, detalle.empresaId(), pago.getEmpresa().getNombre(), medio(pago),
+				transferencia != null ? "transferencia" : cheque != null ? "cheque" : "efectivo", pago.getFechaPago(),
+				HonorariosResponse.texto(pago.getMonto()), HonorariosResponse.texto(pago.disponible()),
+				HonorariosResponse.texto(pago.getMontoDescartado()), pago.estaVigente(LocalDate.now()),
+				transferencia == null ? null : transferencia.getNroOperacion(), origen == null ? null : origen.getNombre(),
+				transferencia == null ? null : transferencia.getBancoDestino().getNombre(),
+				transferencia == null ? null : transferencia.getTipoCuenta(),
+				transferencia == null ? null : transferencia.getFechaCancelacion(),
+				cheque == null ? null : cheque.getNroCheque(), cheque == null ? null : cheque.getCuitEmisor(),
+				pago.getAcreditaciones().stream().map(acreditacion -> new CubiertoResponse(
+						acreditacion.getComprobante().identificacion(), acreditacion.getComprobante().getNombreEmpresa(),
+						acreditacion.isEsAnticipo() ? acreditacion.getFecha() : pago.getFechaPago(),
+						HonorariosResponse.texto(acreditacion.getMontoAplicado()), acreditacion.isEsAnticipo())).toList());
+	}
+
+	@PutMapping(PAGO)
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void corregirPago(@PathVariable Long pagoId, @RequestBody RegistrarCobros.DatosDePago datos) {
+		cobros.corregirPago(pagoId, datos);
+	}
+
+	@DeleteMapping(PAGO)
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void eliminarPago(@PathVariable Long pagoId) {
+		cobros.eliminarPago(pagoId);
+	}
+
+	@PutMapping(PAGO + "/cancelacion")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void cancelarTransferencia(@PathVariable Long pagoId) {
+		cobros.cancelarTransferencia(pagoId);
+	}
+
+	@DeleteMapping(PAGO + "/cancelacion")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void quitarCancelacion(@PathVariable Long pagoId) {
+		cobros.quitarCancelacion(pagoId);
 	}
 }

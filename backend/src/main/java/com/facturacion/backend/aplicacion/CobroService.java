@@ -9,6 +9,7 @@ import com.facturacion.backend.dominio.Empresa;
 import com.facturacion.backend.dominio.Pago;
 import com.facturacion.backend.dominio.ReglaDeNegocioException;
 import com.facturacion.backend.dominio.Retencion;
+import com.facturacion.backend.dominio.TipoComprobante;
 import com.facturacion.backend.dominio.Transferencia;
 import com.facturacion.backend.puertos.in.GestionarBancos;
 import com.facturacion.backend.puertos.in.GestionarComprobantes;
@@ -81,14 +82,18 @@ class CobroService implements RegistrarCobros {
 		Transferencia transferencia = Transferencia.recibir(empresa, datos.fecha(), datos.monto(),
 				acreditar(empresaId, datos.reparto(), hoy), hoy, datos.nroOperacion(),
 				banco(datos.bancoOrigenId()), banco(datos.bancoDestinoId()), datos.tipoCuenta());
-		pagos.listarPorNumeroDeOperacion(transferencia.getNroOperacion()).values().forEach(pago -> {
-			if (pago instanceof Transferencia otra && transferencia.seRepiteCon(otra)) {
+		verificarQueNoSeRepita(null, transferencia);
+		guardar(transferencia, datos.reparto());
+	}
+
+	private void verificarQueNoSeRepita(Long id, Transferencia transferencia) {
+		pagos.listarPorNumeroDeOperacion(transferencia.getNroOperacion()).forEach((otroId, pago) -> {
+			if (!otroId.equals(id) && pago instanceof Transferencia otra && transferencia.seRepiteCon(otra)) {
 				throw new ReglaDeNegocioException("Ya registraste la transferencia " + otra.getNroOperacion() + " del banco «"
 						+ otra.getBancoOrigen().getNombre() + "», de «" + otra.getEmpresa().getNombre()
 						+ "». Revisá el número.");
 			}
 		});
-		guardar(transferencia, datos.reparto());
 	}
 
 	private void guardar(Pago pago, Reparto reparto) {
@@ -146,14 +151,19 @@ class CobroService implements RegistrarCobros {
 	@Transactional(readOnly = true)
 	public Cheque proponerSinRechazo(Long id) {
 		Cheque cheque = buscarCheque(id);
+		return cheque.sinRechazo(loQueTodaviaSeDebe(cheque));
+	}
+
+	/** Lo que cubría el pago, sin lo que mientras tanto se pagó por otro medio (RF-019). */
+	private List<Acreditacion> loQueTodaviaSeDebe(Pago pago) {
 		List<Registrado> registrados = comprobantes.listar();
 		List<Acreditacion> acreditaciones = new ArrayList<>();
 		Map<Long, BigDecimal> saldos = new HashMap<>();
-		cheque.getAcreditaciones().forEach(anterior -> {
+		pago.getAcreditaciones().forEach(anterior -> {
 			// El dominio no tiene ids: cada comprobante se reconoce por su tipo y número.
 			Registrado registrado = registrados.stream().filter(otro -> otro.comprobante().identificacion()
 					.equals(anterior.getComprobante().identificacion())).findFirst().orElseThrow();
-			BigDecimal saldo = saldos.computeIfAbsent(registrado.id(), clave -> saldo(registrado));
+			BigDecimal saldo = saldos.computeIfAbsent(registrado.id(), id -> saldo(registrado));
 			BigDecimal importe = anterior.getMontoAplicado().min(saldo);
 			if (importe.signum() > 0) {
 				registrado.comprobante().verificarCobro(registrado.empresa(), importe,
@@ -163,7 +173,7 @@ class CobroService implements RegistrarCobros {
 						anterior.isEsAnticipo()));
 			}
 		});
-		return cheque.sinRechazo(acreditaciones);
+		return acreditaciones;
 	}
 
 	@Override
@@ -215,14 +225,22 @@ class CobroService implements RegistrarCobros {
 	@Override
 	@Transactional(readOnly = true)
 	public List<Anticipo> listarAnticipos(Long empresaId, Long comprobanteId) {
-		String cuit = empresas.buscar(empresaId).getCuit();
 		List<Anticipo> anticipos = new ArrayList<>();
-		empresas.listar().entrySet().stream()
-				.filter(otra -> otra.getKey().equals(empresaId) || (cuit != null && cuit.equals(otra.getValue().getCuit())))
-				// Primero los de la misma empresa.
-				.sorted(Comparator.comparing(otra -> !otra.getKey().equals(empresaId)))
-				.forEach(otra -> anticipos.addAll(anticiposDe(otra.getKey(), otra.getValue())));
+		conElMismoCuit(empresaId).forEach((otraId, otra) -> anticipos.addAll(anticiposDe(otraId, otra)));
 		return anticipos;
+	}
+
+	/** Por id, y primero la empresa indicada. */
+	private Map<Long, Empresa> conElMismoCuit(Long empresaId) {
+		Empresa empresa = empresas.buscar(empresaId);
+		Map<Long, Empresa> mismas = new LinkedHashMap<>();
+		mismas.put(empresaId, empresa);
+		empresas.listar().forEach((otraId, otra) -> {
+			if (empresa.getCuit() != null && empresa.getCuit().equals(otra.getCuit())) {
+				mismas.putIfAbsent(otraId, otra);
+			}
+		});
+		return mismas;
 	}
 
 	private List<Anticipo> anticiposDe(Long empresaId, Empresa empresa) {
@@ -301,8 +319,38 @@ class CobroService implements RegistrarCobros {
 	@Override
 	public void corregirAplicacion(Long empresaId, Long comprobanteId, Origen origen, LocalDate desde,
 			boolean esAnticipo, BigDecimal importe) {
-		LocalDate hoy = LocalDate.now();
 		Comprobante comprobante = elegir(comprobantes.listar(empresaId), comprobanteId).comprobante();
+		quitar(origen, comprobante, desde, esAnticipo);
+		if (importe.signum() != 0) {
+			cubrir(origen, empresaId, comprobanteId, importe, desde, esAnticipo);
+		}
+	}
+
+	@Override
+	public void trasladarAplicacion(Long empresaId, Long comprobanteId, Origen origen, LocalDate desde,
+			boolean esAnticipo, BigDecimal importe, TipoComprobante tipo, String nro) {
+		Registrado registrado = elegir(comprobantes.listar(empresaId), comprobanteId);
+		String identificacion = nro.strip().replaceFirst("^0+", "");
+		Registrado destino = conElMismoCuit(empresaId).keySet().stream()
+				.flatMap(otraId -> comprobantes.listar(otraId).stream())
+				.filter(otro -> otro.comprobante().tipo() == tipo && identificacion.equals(otro.comprobante().getNro()))
+				.findFirst().orElseThrow(() -> new NoEncontradoException(
+						"No existe ese comprobante en la empresa ni en otras con el mismo CUIT. Revisá el número."));
+		if (destino.id().equals(comprobanteId)) {
+			throw new ReglaDeNegocioException("El pago ya está en ese comprobante. Elegí otro.");
+		}
+		BigDecimal resto = quitar(origen, registrado.comprobante(), desde, esAnticipo).subtract(importe);
+		if (resto.signum() < 0) {
+			throw new ReglaDeNegocioException("No se puede pasar más de lo que el pago cubre de este comprobante.");
+		}
+		cubrir(origen, destino.empresaId(), destino.id(), importe, desde, esAnticipo);
+		if (resto.signum() > 0) {
+			aplicar(origen, registrado.comprobante(), resto, desde, esAnticipo);
+		}
+	}
+
+	/** Devuelve cuánto cubría. */
+	private BigDecimal quitar(Origen origen, Comprobante comprobante, LocalDate desde, boolean esAnticipo) {
 		Map<Long, Pago> deOrigen = new LinkedHashMap<>();
 		if (origen.pagoId() == null) {
 			deOrigen.putAll(efectivoDe(origen.empresaId()));
@@ -311,8 +359,8 @@ class CobroService implements RegistrarCobros {
 		}
 		BigDecimal quitado = BigDecimal.ZERO;
 		for (Map.Entry<Long, Pago> pago : deOrigen.entrySet()) {
-			if (!pago.getValue().estaVigente(hoy)) {
-				throw new ReglaDeNegocioException("El cheque está rechazado, así que ya no cubre este comprobante.");
+			if (!pago.getValue().estaVigente(LocalDate.now())) {
+				throw new ReglaDeNegocioException("El pago está rechazado o cancelado, así que ya no cubre este comprobante.");
 			}
 			BigDecimal parte = pago.getValue().quitarAplicacion(comprobante, desde, esAnticipo);
 			if (parte.signum() > 0) {
@@ -323,11 +371,15 @@ class CobroService implements RegistrarCobros {
 		if (quitado.signum() == 0) {
 			throw new NoEncontradoException("Ese pago ya no está aplicado al comprobante. Actualizá la pantalla.");
 		}
-		if (importe.signum() != 0) {
-			Registrado sinEsaParte = elegir(comprobantes.listar(empresaId), comprobanteId);
-			sinEsaParte.comprobante().verificarCobro(sinEsaParte.empresa(), importe, sinEsaParte.cobros(hoy), hoy);
-			aplicar(origen, comprobante, importe, desde, esAnticipo);
-		}
+		return quitado;
+	}
+
+	private void cubrir(Origen origen, Long empresaId, Long comprobanteId, BigDecimal importe, LocalDate desde,
+			boolean esAnticipo) {
+		LocalDate hoy = LocalDate.now();
+		Registrado registrado = elegir(comprobantes.listar(empresaId), comprobanteId);
+		registrado.comprobante().verificarCobro(registrado.empresa(), importe, registrado.cobros(hoy), hoy);
+		aplicar(origen, registrado.comprobante(), importe, desde, esAnticipo);
 	}
 
 	private Pago buscarPago(Long id) {
@@ -343,9 +395,7 @@ class CobroService implements RegistrarCobros {
 		Map<Origen, Map<LocalDate, List<Aplicado>>> enEfectivo = new LinkedHashMap<>();
 		List<Aplicacion> aplicaciones = new ArrayList<>();
 		registrado.pagos().forEach(aplicado -> {
-			Long deEmpresaId = todas.entrySet().stream()
-					.filter(empresa -> empresa.getValue().esLaMismaQue(aplicado.pago().getEmpresa())).findFirst().orElseThrow()
-					.getKey();
+			Long deEmpresaId = idDe(aplicado.pago().getEmpresa(), todas);
 			LocalDate desde = aplicado.acreditacion().getFecha();
 			if (aplicado.pago() instanceof Efectivo && aplicado.acreditacion().isEsAnticipo()) {
 				enEfectivo.computeIfAbsent(new Origen(null, deEmpresaId), origen -> new TreeMap<>())
@@ -372,7 +422,7 @@ class CobroService implements RegistrarCobros {
 			BigDecimal aplicado = usados.stream().filter(usado -> usado.pagoId().equals(id))
 					.map(usado -> usado.acreditacion().getMontoAplicado()).reduce(BigDecimal.ZERO, BigDecimal::add);
 			if (aplicado.signum() > 0 || formaban.contains(cobro)) {
-				aportes.add(new Aporte(cobro.getFechaPago(), cobro.getMonto(), cobro.aporteAlAnticipo(), aplicado));
+				aportes.add(new Aporte(id, cobro.getFechaPago(), cobro.getMonto(), cobro.aporteAlAnticipo(), aplicado));
 			}
 		});
 		return aportes;
@@ -395,5 +445,59 @@ class CobroService implements RegistrarCobros {
 		Pago pago = buscarPago(pagoId);
 		pago.descartar(importe);
 		pagos.actualizar(pagoId, pago);
+	}
+
+	private static Long idDe(Empresa empresa, Map<Long, Empresa> todas) {
+		return todas.entrySet().stream().filter(otra -> otra.getValue().esLaMismaQue(empresa)).findFirst().orElseThrow()
+				.getKey();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public DetalleDePago detallarPago(Long pagoId) {
+		Pago pago = buscarPago(pagoId);
+		return new DetalleDePago(idDe(pago.getEmpresa(), empresas.listar()), pago);
+	}
+
+	@Override
+	public void corregirPago(Long pagoId, DatosDePago datos) {
+		Pago pago = buscarPago(pagoId);
+		pago.corregir(datos.fecha(), datos.monto(), datos.aplicaciones(), LocalDate.now(), datos.confirmada());
+		if (pago instanceof Transferencia transferencia) {
+			transferencia.cargarDatos(datos.nroOperacion(), banco(datos.bancoOrigenId()), banco(datos.bancoDestinoId()),
+					datos.tipoCuenta());
+			verificarQueNoSeRepita(pagoId, transferencia);
+		} else if (pago instanceof Cheque cheque) {
+			cheque.cargarDatos(datos.nroCheque(), datos.cuitEmisor(), banco(datos.bancoOrigenId()));
+		}
+		pagos.actualizar(pagoId, pago);
+	}
+
+	@Override
+	public void eliminarPago(Long pagoId) {
+		buscarPago(pagoId);
+		pagos.eliminar(pagoId);
+	}
+
+	@Override
+	public void cancelarTransferencia(Long pagoId) {
+		Transferencia transferencia = buscarTransferencia(pagoId);
+		transferencia.cancelar(LocalDate.now());
+		pagos.actualizar(pagoId, transferencia);
+	}
+
+	@Override
+	public void quitarCancelacion(Long pagoId) {
+		Transferencia cancelada = buscarTransferencia(pagoId);
+		Transferencia transferencia = cancelada.sinCancelacion(loQueTodaviaSeDebe(cancelada));
+		verificarQueNoSeRepita(pagoId, transferencia);
+		pagos.actualizar(pagoId, transferencia);
+	}
+
+	private Transferencia buscarTransferencia(Long id) {
+		if (buscarPago(id) instanceof Transferencia transferencia) {
+			return transferencia;
+		}
+		throw new NoEncontradoException("La transferencia no existe o fue eliminada. Actualizá la pantalla.");
 	}
 }

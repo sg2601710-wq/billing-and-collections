@@ -1,5 +1,6 @@
 package com.facturacion.backend.dominio;
 
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -9,6 +10,8 @@ final class Fechas {
 	private static final DateTimeFormatter MES = DateTimeFormatter.ofPattern("MMMM 'de' yyyy", Locale.of("es", "AR"));
 
 	private static final DateTimeFormatter PERIODO = DateTimeFormatter.ofPattern("MM/yyyy");
+
+	private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
 	private Fechas() {
 	}
@@ -21,6 +24,11 @@ final class Fechas {
 	/** Por ejemplo, «08/2026». */
 	static String enNumeros(YearMonth mes) {
 		return mes.format(PERIODO);
+	}
+
+	/** Por ejemplo, «31/03/2026». */
+	static String enNumeros(LocalDate fecha) {
+		return fecha.format(DIA);
 	}
 
 	/** Detecta años a medio escribir, como 0202. */

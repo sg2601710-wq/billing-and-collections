@@ -59,7 +59,12 @@
               class="border-b border-outline-variant align-top transition-colors duration-[120ms] last:border-b-0 hover:bg-surface-low"
             >
               <th scope="row" class="px-4 py-2 font-normal wrap-anywhere">
-                <span class="block font-semibold">{{ cheque.nroCheque }}</span>
+                <a
+                  [routerLink]="['/pagos', cheque.id]"
+                  class="block font-semibold text-primary underline"
+                  [attr.aria-label]="'Ver cheque ' + cheque.nroCheque"
+                  >{{ cheque.nroCheque }}</a
+                >
                 <span class="block">{{ cheque.banco }}</span>
                 <span class="block">Se cobra el {{ fechaCorta(cheque.fechaDeCobro) }}</span>
               </th>

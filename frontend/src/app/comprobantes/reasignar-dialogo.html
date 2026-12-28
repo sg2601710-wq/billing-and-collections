@@ -1,0 +1,67 @@
+<dialog #dialogo class="dialogo" aria-labelledby="titulo-reasignar" (close)="cerrado.emit()">
+  <h1 id="titulo-reasignar" class="text-xl font-semibold">Cambiar empresa o servicio</h1>
+  <p class="mt-1 wrap-anywhere">
+    {{ titulo(comprobante()) }} de {{ comprobante().empresa }}, {{ comprobante().servicio }}
+  </p>
+
+  <form [formRoot]="formulario" class="mt-4 grid gap-4">
+    <div>
+      <label for="destino-empresa" class="font-semibold">Empresa</label>
+      <select
+        id="destino-empresa"
+        class="campo mt-1"
+        [formField]="formulario.empresaId"
+        (change)="cambioLaEmpresa()"
+      >
+        @for (empresa of empresas.hasValue() ? empresas.value() : []; track empresa.id) {
+          <option [value]="empresa.id">
+            {{ empresa.nombre }}{{ empresa.cuit ? ' (' + empresa.cuit + ')' : '' }}
+          </option>
+        }
+      </select>
+    </div>
+    @if (eventual()) {
+      <p>Es un trabajo eventual, así que pasa entero: el trabajo y su comprobante.</p>
+    } @else {
+      @let errorServicio = mensaje(formulario.servicioId);
+      <div>
+        <label for="destino-servicio" class="font-semibold">Servicio</label>
+        <select
+          id="destino-servicio"
+          class="campo mt-1"
+          [formField]="formulario.servicioId"
+          [attr.aria-invalid]="!!errorServicio"
+          [attr.aria-describedby]="errorServicio ? 'error-servicio' : null"
+        >
+          <option value="">Elegí…</option>
+          @for (servicio of mensuales(); track servicio.id) {
+            <option [value]="servicio.id">{{ servicio.nombre }}</option>
+          }
+        </select>
+        @if (errorServicio) {
+          <p id="error-servicio" role="alert" class="mt-1 text-error">{{ errorServicio }}</p>
+        }
+      </div>
+    }
+    <p class="text-on-surface-variant">
+      Conserva sus pagos. Los que solo cubren este comprobante también pasan a la otra empresa. Las
+      consultas de fechas anteriores van a mostrar la empresa nueva.
+    </p>
+
+    @if (advertencia()) {
+      <p role="alert" class="rounded-sm bg-warning-container px-4 py-3 text-on-warning-container">
+        {{ advertencia() }}
+      </p>
+    }
+    @if (error()) {
+      <p role="alert" class="mensaje-error">{{ error() }}</p>
+    }
+
+    <div class="flex justify-end gap-3">
+      <button type="button" class="boton" (click)="dialogo.close()">Cancelar</button>
+      <button type="submit" class="boton boton-primario" [disabled]="formulario().submitting()">
+        {{ formulario().submitting() ? 'Guardando…' : advertencia() ? 'Cambiar igual' : 'Cambiar' }}
+      </button>
+    </div>
+  </form>
+</dialog>

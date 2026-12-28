@@ -69,6 +69,11 @@ export class Comprobantes {
     return `${this.titulo(comprobante)}${periodo ? ' de ' + mes(periodo) : ''}, ${servicio}, ${empresa}`;
   }
 
+  /** Por ejemplo, «Efectivo ($ 40,00) y Cheque 12 ($ 100,00)». */
+  protected pagosDe({ pagos }: Comprobante): string {
+    return this.lista.format(pagos.map((pago) => `${pago.medio} (${importe(pago.importe)})`));
+  }
+
   protected abrirFormulario(comprobante: Comprobante): void {
     this.aviso.set('');
     this.enEdicion.set(comprobante);

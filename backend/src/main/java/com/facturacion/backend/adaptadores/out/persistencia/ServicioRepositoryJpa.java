@@ -30,6 +30,11 @@ class ServicioRepositoryJpa implements ServicioRepository {
 	}
 
 	@Override
+	public void cambiarDeEmpresa(Long id, Long empresaId) {
+		servicios.save(ServicioMapper.aEntidad(id, empresaId, buscar(id).orElseThrow()));
+	}
+
+	@Override
 	public Optional<Servicio> buscar(Long id) {
 		return servicios.findById(id).map(this::aDominio);
 	}

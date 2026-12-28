@@ -253,7 +253,9 @@
       Deja de sumar deuda.
     }
     @if (comprobante.pagos.length) {
-      Se borran también sus retenciones.
+      Tiene pagos: {{ pagosDe(comprobante) }}. Las transferencias y los cheques se conservan y ese
+      importe queda como anticipo. Las retenciones y el efectivo que solo cubría este comprobante se
+      eliminan.
     }
     @if (comprobante.periodo) {
       Si ese mes se sigue facturando, vuelve a aparecer en «Generar comprobantes».

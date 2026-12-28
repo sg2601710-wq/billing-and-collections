@@ -72,7 +72,7 @@ public abstract class Comprobante {
 
 	/** Por ejemplo, «la factura 6261». */
 	public String identificacion() {
-		return (tipo() == TipoComprobante.FACTURA ? "la factura " : "el recibo ") + nro;
+		return (tipo() == TipoComprobante.FACTURA ? "la factura " : "el recibo ") + (nro == null ? "sin número" : nro);
 	}
 
 	/**
@@ -127,6 +127,19 @@ public abstract class Comprobante {
 		}
 		// Sin ceros a la izquierda, para reconocer el mismo número escrito de dos maneras.
 		nro = numero.strip().replaceFirst("^0+", "");
+	}
+
+	/** Pasa a la empresa indicada, también en las consultas de fechas anteriores. Conserva pagos y PDF (RF-028). */
+	public void reasignar(Empresa destino, LocalDate hoy) {
+		if (nro == null) {
+			return;
+		}
+		if (destino.getCuit() == null && fechaInicioDeuda != null) {
+			throw new ReglaDeNegocioException("«" + destino.getNombre() + "» no tiene CUIT. Cargalo antes de reasignar.");
+		}
+		nombreEmpresa = destino.getNombre();
+		cuitEmpresa = destino.getCuit();
+		iniciarDeudaSiSeCompleto(hoy);
 	}
 
 	/** Carga el CUIT que faltaba cuando recibió su número. Devuelve si con eso quedó completo. */

@@ -379,6 +379,29 @@ public class Servicio {
 		return Comprobante.nuevo(tipo);
 	}
 
+	/**
+	 * Comprueba que un comprobante mensual de otro servicio pueda pasar a este. Sin confirmar, avisa si no es del tipo que
+	 * se factura ese mes (RF-006 y RF-028).
+	 */
+	public void verificarQueRecibe(Comprobante comprobante, boolean confirmada) {
+		if (esEventual) {
+			throw new ReglaDeNegocioException("«" + nombre + "» es un trabajo eventual. Elegí un servicio mensual.");
+		}
+		YearMonth mes = comprobante.getPeriodo();
+		comprobantes.stream().filter(otro -> otro.tipo() == comprobante.tipo() && mes.equals(otro.getPeriodo())).findFirst()
+				.ifPresent(otro -> {
+					throw new ReglaDeNegocioException("«" + nombre + "» ya tiene " + otro.identificacion() + " de "
+							+ Fechas.enPalabras(mes) + ", así que no puede recibir también " + comprobante.identificacion()
+							+ ". Eliminá o reasigná uno de los dos.");
+				});
+		if (!confirmada && vigencias.stream()
+				.noneMatch(vigencia -> vigencia.incluye(mes) && vigencia.getTipoComprobante() == comprobante.tipo())) {
+			throw new ReglaDeNegocioException("«" + nombre + "» no lleva "
+					+ (comprobante.tipo() == TipoComprobante.FACTURA ? "factura" : "recibo") + " en " + Fechas.enPalabras(mes)
+					+ ". Si ese mes lleva otro comprobante, va a seguir pendiente.", true);
+		}
+	}
+
 	/** Cada trabajo eventual lleva un solo comprobante (RN-003). */
 	public boolean tieneComprobanteEventual() {
 		return comprobantes.stream().anyMatch(comprobante -> comprobante.getPeriodo() == null);

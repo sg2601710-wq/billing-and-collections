@@ -39,6 +39,18 @@ class GeneracionService implements GenerarComprobantes {
 	}
 
 	@Override
+	public List<Trabajo> trabajosSinComprobante() {
+		List<Trabajo> trabajos = new ArrayList<>();
+		empresas.listar().forEach((empresaId, empresa) -> servicios.listar(empresaId).forEach((servicioId, servicio) -> {
+			if (servicio.isEsEventual() && !servicio.tieneComprobanteEventual()) {
+				trabajos.add(new Trabajo(empresaId, empresa.getNombre(), empresa.getCuit(), servicioId,
+						servicio.getNombre(), empresa.isEsEventual()));
+			}
+		}));
+		return trabajos;
+	}
+
+	@Override
 	public void generar(Pedido pedido) {
 		Comprobante comprobante = buscar(pedido.servicioId()).generar(pedido.tipo(), pedido.periodo(),
 				pedido.fechaEmision(), pedido.monto(), pedido.mantenerHonorario(), LocalDate.now());

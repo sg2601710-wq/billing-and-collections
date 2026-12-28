@@ -65,6 +65,7 @@ Registrar una transferencia distribuida entre dos facturas:
 | [005](decisiones/005-importes-en-sqlite.md) | Representación de importes en SQLite | Aceptada |
 | [007](decisiones/007-migraciones-de-la-base.md) | Migraciones versionadas de la base | Aceptada |
 | [008](decisiones/008-versiones-y-configuracion-de-sqlite.md) | Versiones y configuración de SQLite | Aceptada |
+| [009](decisiones/009-registro-de-cambios-en-la-base.md) | Registro de cambios con disparadores de SQLite | Aceptada |
 
 ## Pendientes
 

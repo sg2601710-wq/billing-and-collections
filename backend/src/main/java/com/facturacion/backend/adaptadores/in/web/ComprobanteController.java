@@ -133,4 +133,14 @@ class ComprobanteController {
 	void quitarDiferencia(@PathVariable Long empresaId, @PathVariable Long id) {
 		comprobantes.quitarDiferencia(empresaId, id);
 	}
+
+	/** @param servicioId falta si es un trabajo eventual, que pasa entero */
+	record ReasignacionRequest(Long empresaId, Long servicioId, boolean confirmada) {
+	}
+
+	@PutMapping(DE_LA_EMPRESA + "/destino")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void reasignar(@PathVariable Long empresaId, @PathVariable Long id, @RequestBody ReasignacionRequest destino) {
+		comprobantes.reasignar(empresaId, id, destino.empresaId(), destino.servicioId(), destino.confirmada());
+	}
 }

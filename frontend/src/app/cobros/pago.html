@@ -1,0 +1,185 @@
+@if (eliminado()) {
+  <h1 class="text-[1.75rem]/[2.125rem] font-bold tracking-tight">Pago eliminado</h1>
+  <p role="status" class="mt-4 rounded-sm bg-success-container px-4 py-3 text-on-success-container">
+    {{ aviso() }}
+  </p>
+  <a
+    routerLink="/deuda"
+    [queryParams]="{ empresa: pago.value()?.empresaId }"
+    class="mt-4 inline-block font-semibold text-primary underline"
+    >Ver la deuda de la empresa</a
+  >
+} @else if (pago.error()) {
+  <h1 class="text-[1.75rem]/[2.125rem] font-bold tracking-tight">Pago</h1>
+  <div role="alert" class="mensaje-error mt-4 flex items-center justify-between gap-4">
+    <p>{{ errorDeCarga() }}</p>
+    <button type="button" class="boton shrink-0" (click)="pago.reload()">Volver a intentar</button>
+  </div>
+} @else if (!pago.hasValue()) {
+  <h1 class="text-[1.75rem]/[2.125rem] font-bold tracking-tight">Pago</h1>
+  <p role="status" class="mt-6">Cargando el pago…</p>
+} @else {
+  @let actual = pago.value();
+  <a
+    routerLink="/deuda"
+    [queryParams]="{ empresa: actual.empresaId }"
+    class="font-semibold text-primary underline"
+    >Ver la deuda de la empresa</a
+  >
+  <h1 class="mt-2 text-[1.75rem]/[2.125rem] font-bold tracking-tight wrap-anywhere">
+    {{ actual.medio }}
+  </h1>
+  <p class="mt-1 wrap-anywhere">{{ actual.empresa }}</p>
+
+  <div role="status">
+    @if (aviso()) {
+      <p class="mt-4 rounded-sm bg-success-container px-4 py-3 text-on-success-container">
+        {{ aviso() }}
+      </p>
+    }
+  </div>
+  @if (!actual.vigente) {
+    <p class="mt-4 rounded-sm bg-warning-container px-4 py-3 text-on-warning-container">
+      {{
+        actual.fechaCancelacion
+          ? 'El banco la revirtió. Se marcó cancelada el ' +
+            fechaCorta(actual.fechaCancelacion) +
+            '.'
+          : 'El cheque está rechazado.'
+      }}
+      No cubre ningún comprobante ni deja anticipo.
+    </p>
+  }
+
+  <dl
+    class="mt-6 grid max-w-xl grid-cols-[1fr_auto] gap-x-6 gap-y-2 border border-outline-variant bg-surface-lowest px-4 py-3"
+  >
+    <dt>{{ actual.tipo === 'cheque' ? 'Fecha de cobro' : 'Fecha' }}</dt>
+    <dd class="text-right tabular-nums">{{ fechaCorta(actual.fecha) }}</dd>
+    <dt>Importe recibido</dt>
+    <dd class="text-right font-mono font-semibold tabular-nums">{{ importe(actual.monto) }}</dd>
+    <dt>Disponible como anticipo</dt>
+    <dd class="text-right font-mono tabular-nums">{{ importe(actual.disponible) }}</dd>
+    @if (!esCero(actual.descartado)) {
+      <dt>Descartado</dt>
+      <dd class="text-right font-mono tabular-nums">{{ importe(actual.descartado) }}</dd>
+    }
+    @if (actual.bancoOrigen) {
+      <dt>{{ actual.tipo === 'cheque' ? 'Banco del cheque' : 'Banco de origen' }}</dt>
+      <dd class="text-right wrap-anywhere">{{ actual.bancoOrigen }}</dd>
+    }
+    @if (actual.bancoDestino) {
+      <dt>Banco de destino</dt>
+      <dd class="text-right wrap-anywhere">
+        {{ actual.bancoDestino }},
+        {{ actual.tipoCuenta === 'CUENTA_AHORRO' ? 'caja de ahorro' : 'cuenta corriente' }}
+      </dd>
+    }
+    @if (actual.cuitEmisor) {
+      <dt>CUIT del emisor</dt>
+      <dd class="text-right font-mono tabular-nums">{{ actual.cuitEmisor }}</dd>
+    }
+  </dl>
+
+  <div class="mt-4 flex flex-wrap gap-3">
+    @if (actual.vigente) {
+      <button type="button" class="boton boton-primario" (click)="abrir('corregir')">
+        Corregir
+      </button>
+      @if (actual.tipo === 'transferencia') {
+        <button type="button" class="boton" (click)="abrir('cancelar')">
+          Marcar como cancelada
+        </button>
+      }
+    } @else if (actual.tipo === 'transferencia') {
+      <button type="button" class="boton" (click)="abrir('quitarCancelacion')">
+        Quitar la cancelación
+      </button>
+    }
+    @if (actual.tipo === 'cheque') {
+      <a routerLink="/cheques" class="boton">Ir a Cheques</a>
+    }
+    <button type="button" class="boton text-error" (click)="abrir('eliminar')">Eliminar</button>
+  </div>
+
+  <section class="mt-8" aria-labelledby="titulo-cubre">
+    <h2 id="titulo-cubre" class="text-xl font-semibold">
+      {{ actual.vigente ? 'Qué cubre' : 'Qué cubría' }}
+    </h2>
+    <ul class="mt-3 grid gap-3">
+      @for (cubierto of actual.aplicaciones; track $index) {
+        <li
+          class="rounded-sm border border-outline-variant bg-surface-lowest px-4 py-3 wrap-anywhere"
+        >
+          <span class="block font-semibold first-letter:uppercase">{{ cubierto.comprobante }}</span>
+          {{ cubierto.empresa }}. {{ importe(cubierto.importe) }}, el {{ fechaCorta(cubierto.fecha)
+          }}{{ cubierto.esAnticipo ? ', como anticipo' : '' }}
+        </li>
+      } @empty {
+        <li>No cubre ningún comprobante.</li>
+      }
+    </ul>
+  </section>
+
+  @switch (abierto()) {
+    @case ('corregir') {
+      <app-corregir-pago-dialogo
+        [pago]="actual"
+        (guardado)="actualizar('Se corrigió el pago.')"
+        (cerrado)="abierto.set(null)"
+      />
+    }
+    @case ('eliminar') {
+      <app-confirmar-eliminacion
+        [nombre]="actual.medio + ' por ' + importe(actual.monto)"
+        boton="Eliminar pago"
+        [eliminar]="eliminar"
+        (eliminada)="
+          aviso.set('Se eliminó «' + actual.medio + '» por ' + importe(actual.monto) + '.');
+          eliminado.set(true)
+        "
+        (cerrada)="abierto.set(null)"
+      >
+        @if (actual.aplicaciones.length && actual.vigente) {
+          Vuelve a deberse: {{ loQueCubre() }}.
+        }
+        @if (!esCero(actual.disponible)) {
+          Se pierden {{ importe(actual.disponible) }} de anticipo.
+        }
+        Esta acción no se puede deshacer.
+      </app-confirmar-eliminacion>
+    }
+    @case ('cancelar') {
+      <app-confirmar-eliminacion
+        [nombre]="actual.medio"
+        verbo="Marcar como cancelada"
+        boton="Marcar como cancelada"
+        [eliminar]="cancelar"
+        (eliminada)="actualizar('Se marcó como cancelada.')"
+        (cerrada)="abierto.set(null)"
+      >
+        Usalo si el banco revirtió la transferencia. Queda registrada, pero deja de contar desde
+        hoy.
+        @if (actual.aplicaciones.length && actual.vigente) {
+          Vuelve a deberse: {{ loQueCubre() }}.
+        }
+        @if (!esCero(actual.disponible)) {
+          Se pierden {{ importe(actual.disponible) }} de anticipo.
+        }
+      </app-confirmar-eliminacion>
+    }
+    @case ('quitarCancelacion') {
+      <app-confirmar-eliminacion
+        [nombre]="actual.medio"
+        verbo="Quitar la cancelación de"
+        boton="Quitar la cancelación"
+        [eliminar]="quitarCancelacion"
+        (eliminada)="actualizar('Se quitó la cancelación.')"
+        (cerrada)="abierto.set(null)"
+      >
+        Vuelve a cubrir los comprobantes. Si alguno ya se pagó por otro medio, esa parte queda como
+        anticipo.
+      </app-confirmar-eliminacion>
+    }
+  }
+}

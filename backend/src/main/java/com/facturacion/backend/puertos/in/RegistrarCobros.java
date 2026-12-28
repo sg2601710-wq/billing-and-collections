@@ -3,6 +3,7 @@ package com.facturacion.backend.puertos.in;
 import com.facturacion.backend.dominio.Cheque;
 import com.facturacion.backend.dominio.Empresa;
 import com.facturacion.backend.dominio.Pago;
+import com.facturacion.backend.dominio.TipoComprobante;
 import com.facturacion.backend.dominio.TipoCuenta;
 import com.facturacion.backend.puertos.in.GestionarComprobantes.DatosDeRetencion;
 import com.facturacion.backend.puertos.in.GestionarComprobantes.Registrado;
@@ -102,7 +103,7 @@ public interface RegistrarCobros {
 	Optional<List<BigDecimal>> aplicarAnticipos(Long empresaId, Long comprobanteId, List<Uso> usos);
 
 	/** Un cobro que formaba el saldo en efectivo, con lo que sumó y lo que se usó de él. */
-	record Aporte(LocalDate fecha, BigDecimal recibido, BigDecimal aporte, BigDecimal aplicado) {
+	record Aporte(Long pagoId, LocalDate fecha, BigDecimal recibido, BigDecimal aporte, BigDecimal aplicado) {
 	}
 
 	/**
@@ -131,4 +132,35 @@ public interface RegistrarCobros {
 
 	/** Reemplaza lo descartado del pago. Con cero vuelve a quedar como anticipo. */
 	void descartar(Long pagoId, BigDecimal importe);
+
+	/** Pasa lo aplicado, o una parte, a otro comprobante de la empresa o de otra con el mismo CUIT (RN-178). */
+	void trasladarAplicacion(Long empresaId, Long comprobanteId, Origen origen, LocalDate desde, boolean esAnticipo,
+			BigDecimal importe, TipoComprobante tipo, String nro);
+
+	record DetalleDePago(Long empresaId, Pago pago) {
+	}
+
+	DetalleDePago detallarPago(Long pagoId);
+
+	/**
+	 * Según el medio de pago, algunos datos no se usan.
+	 *
+	 * @param aplicaciones lo que sigue cubriendo de cada comprobante, en el orden en que los devuelve el pago
+	 * @param confirmada guardar aunque la fecha sea anterior a la emisión de un comprobante (RF-008)
+	 */
+	record DatosDePago(LocalDate fecha, BigDecimal monto, List<BigDecimal> aplicaciones, String nroOperacion,
+			Long bancoOrigenId, Long bancoDestinoId, TipoCuenta tipoCuenta, String nroCheque, String cuitEmisor,
+			boolean confirmada) {
+	}
+
+	void corregirPago(Long pagoId, DatosDePago datos);
+
+	/** Todo lo que cubría vuelve a deberse (RF-010 y RF-011). */
+	void eliminarPago(Long pagoId);
+
+	/** El banco revirtió la transferencia. Todo lo que cubría vuelve a deberse (RN-170 a RN-173). */
+	void cancelarTransferencia(Long pagoId);
+
+	/** Lo que ya se pagó por otro medio pasa a ser anticipo. */
+	void quitarCancelacion(Long pagoId);
 }

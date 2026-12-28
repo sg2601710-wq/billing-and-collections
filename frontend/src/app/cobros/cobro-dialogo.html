@@ -108,23 +108,6 @@
         </div>
       }
       @if (formulario.medio().value() === 'transferencia') {
-        @let errorNroOperacion = mensaje(formulario.nroOperacion);
-        <div>
-          <label for="nroOperacion" class="font-semibold">Número de operación</label>
-          <input
-            id="nroOperacion"
-            class="campo mt-1 font-mono tabular-nums"
-            autocomplete="off"
-            [formField]="formulario.nroOperacion"
-            [attr.aria-invalid]="!!errorNroOperacion"
-            [attr.aria-describedby]="errorNroOperacion ? 'error-nroOperacion' : null"
-          />
-          @if (errorNroOperacion) {
-            <p id="error-nroOperacion" role="alert" class="mt-1 text-error">
-              {{ errorNroOperacion }}
-            </p>
-          }
-        </div>
         @let errorBancoDestinoId = mensaje(formulario.bancoDestinoId);
         <div>
           <label for="bancoDestinoId" class="font-semibold">Banco de destino</label>
@@ -143,6 +126,23 @@
           @if (errorBancoDestinoId) {
             <p id="error-bancoDestinoId" role="alert" class="mt-1 text-error">
               {{ errorBancoDestinoId }}
+            </p>
+          }
+        </div>
+        @let errorNroOperacion = mensaje(formulario.nroOperacion);
+        <div>
+          <label for="nroOperacion" class="font-semibold">Número de operación</label>
+          <input
+            id="nroOperacion"
+            class="campo mt-1 font-mono tabular-nums"
+            autocomplete="off"
+            [formField]="formulario.nroOperacion"
+            [attr.aria-invalid]="!!errorNroOperacion"
+            [attr.aria-describedby]="errorNroOperacion ? 'error-nroOperacion' : null"
+          />
+          @if (errorNroOperacion) {
+            <p id="error-nroOperacion" role="alert" class="mt-1 text-error">
+              {{ errorNroOperacion }}
             </p>
           }
         </div>

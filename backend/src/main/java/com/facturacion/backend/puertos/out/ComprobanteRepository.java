@@ -13,6 +13,9 @@ public interface ComprobanteRepository {
 	/** Actualiza el comprobante sin cambiarlo de servicio. */
 	void actualizar(Long id, Comprobante comprobante);
 
+	/** Actualiza el comprobante y lo pasa a otro servicio. */
+	void reasignar(Long id, Long servicioId, Comprobante comprobante);
+
 	Optional<Comprobante> buscar(Long id);
 
 	/** Comprobantes del servicio por id, ordenados por fecha de emisión. */

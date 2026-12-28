@@ -234,3 +234,16 @@ Table acreditacion {
     comprobante_id
   }
 }
+
+// ---------- Registro interno ----------
+
+Table registro_de_cambio {
+  id integer [pk, increment]
+  momento text [not null, note: 'Fecha y hora']
+  operacion text [not null, note: 'CORRECCION | ELIMINACION']
+  tabla text [not null]
+  fila_id integer [not null, note: 'Sin referencia, porque la fila puede haberse eliminado']
+  valores_anteriores text [not null, note: 'JSON']
+
+  Note: 'Lo completan los disparadores de la base (RNF-09 y decisión 009)'
+}

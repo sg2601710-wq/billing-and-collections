@@ -1,6 +1,7 @@
 import { HttpClient, httpResource, HttpResourceRef } from '@angular/common/http';
 import { inject, Service, Signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { hoy } from '../formato';
 import { TipoComprobante } from '../honorarios/honorarios-api';
 
 /** Comprobante mensual que falta generar. Los importes son texto para no perder decimales. */
@@ -24,6 +25,17 @@ export interface Pendiente {
   ajustePendiente: boolean;
   /** Se quitó el recordatorio de ese mes del servicio. */
   sinRecordatorio: boolean;
+}
+
+/** Trabajo eventual registrado que todavía no tiene comprobante. */
+export interface Trabajo {
+  empresaId: number;
+  empresa: string;
+  cuit: string | null;
+  servicioId: number;
+  servicio: string;
+  /** La empresa es eventual. */
+  soloFactura: boolean;
 }
 
 export interface Pedido {
@@ -86,6 +98,41 @@ export interface Deuda {
   comprobantes: Comprobante[];
 }
 
+/** El que se propone para un trabajo eventual, todavía sin generar. */
+export function comprobanteDelTrabajo({
+  empresaId,
+  empresa,
+  cuit,
+  servicioId,
+  servicio,
+}: Omit<Trabajo, 'soloFactura'>): Comprobante {
+  return {
+    empresaId,
+    empresa,
+    cuit,
+    servicioId,
+    servicio,
+    id: null,
+    tipo: 'FACTURA',
+    periodo: null,
+    nro: null,
+    fechaEmision: hoy(),
+    descripcion: servicio,
+    montoSinIva: null,
+    montoTotal: null,
+    observacion: null,
+    sumaDeuda: false,
+    faltantes: [],
+    saldo: null,
+    estado: null,
+    vencimiento: null,
+    diasVencido: null,
+    fechaDePago: null,
+    excedente: null,
+    pagos: [],
+  };
+}
+
 export function sePuedeCobrar({ estado, faltantes }: Comprobante): boolean {
   return (estado === 'PENDIENTE' || estado === 'VENCIDO') && faltantes.length === 0;
 }
@@ -113,6 +160,11 @@ export class ComprobantesApi {
   /** Se llama al crear el componente, que es dueño del listado. */
   pendientes(): HttpResourceRef<Pendiente[] | undefined> {
     return httpResource<Pendiente[]>(() => '/api/comprobantes/pendientes');
+  }
+
+  /** Se llama al crear el componente, que es dueño del listado. */
+  trabajosSinComprobante(): HttpResourceRef<Trabajo[] | undefined> {
+    return httpResource<Trabajo[]>(() => '/api/comprobantes/trabajos-sin-comprobante');
   }
 
   /** Se llama al crear el componente, que es dueño del listado. */
@@ -156,6 +208,16 @@ export class ComprobantesApi {
   totalConIva(neto: string): Promise<string> {
     return firstValueFrom(
       this.http.get('/api/comprobantes/total-con-iva', { params: { neto }, responseType: 'text' }),
+    );
+  }
+
+  /** Un trabajo eventual pasa entero, así que no lleva servicio de destino. */
+  async reasignar(
+    { empresaId, id }: Comprobante,
+    destino: { empresaId: number; servicioId: number | null; confirmada: boolean },
+  ): Promise<void> {
+    await firstValueFrom(
+      this.http.put(`/api/empresas/${empresaId}/comprobantes/${id}/destino`, destino),
     );
   }
 

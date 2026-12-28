@@ -38,7 +38,7 @@ Una empresa eventual solo admite trabajos eventuales nuevos. Para clasificarla c
 
 ### RF-004 · Registrar trabajos eventuales
 
-La persona usuaria escribe la descripción del trabajo y puede completar el importe después. La generación eventual se inicia por separado de la mensual. Un trabajo solo registrado queda fuera de «Pendientes de generar». Un comprobante generado con datos faltantes aparece en «Pendientes de completar». Se propone la fecha actual, editable. No se exige fecha de prestación ni período.
+La persona usuaria escribe la descripción del trabajo y puede completar el importe después. La generación eventual se inicia por separado de la mensual. Un trabajo solo registrado queda fuera de los pendientes mensuales: se muestra en una sección aparte de «Generar comprobantes», «Trabajos eventuales sin comprobante», y se genera de a uno. También suma en el aviso de pendientes de generar de la pantalla inicial. Un comprobante generado con datos faltantes aparece en «Pendientes de completar». Se propone la fecha actual, editable. No se exige fecha de prestación ni período.
 
 Al generar se conoce el tipo de comprobante. Para una factura se muestran neto, IVA del 21 % y total. Para un recibo el importe cargado es el total. Si el trabajo se reasigna, pasan juntos el trabajo y el comprobante, con su PDF y pagos.
 

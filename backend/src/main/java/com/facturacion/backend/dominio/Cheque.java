@@ -38,6 +38,13 @@ public class Cheque extends Pago {
 	public static Cheque recibir(Empresa empresa, LocalDate fechaDeCobro, BigDecimal monto,
 			List<Acreditacion> acreditaciones, LocalDate hoy, String nroCheque, String cuitEmisor, Banco banco) {
 		verificarRecibido(fechaDeCobro, monto, acreditaciones);
+		Cheque cheque = new Cheque(empresa, fechaDeCobro, monto, hoy, BigDecimal.ZERO, acreditaciones, nroCheque, cuitEmisor,
+				banco, EstadoCheque.PENDIENTE_DE_LIQUIDACION);
+		cheque.cargarDatos(nroCheque, cuitEmisor, banco);
+		return cheque;
+	}
+
+	public void cargarDatos(String nroCheque, String cuitEmisor, Banco banco) {
 		if (nroCheque == null || nroCheque.isBlank()) {
 			throw new ReglaDeNegocioException("Ingresá el número de cheque.");
 		}
@@ -47,8 +54,15 @@ public class Cheque extends Pago {
 		if (banco == null) {
 			throw new ReglaDeNegocioException("Elegí el banco del cheque.");
 		}
-		return new Cheque(empresa, fechaDeCobro, monto, hoy, BigDecimal.ZERO, acreditaciones, nroCheque.strip(),
-				Empresa.normalizarCuit(cuitEmisor), banco, EstadoCheque.PENDIENTE_DE_LIQUIDACION);
+		this.nroCheque = nroCheque.strip();
+		this.cuitEmisor = Empresa.normalizarCuit(cuitEmisor);
+		bancoOrigen = banco;
+	}
+
+	/** La de cobro (RN-060). */
+	@Override
+	protected boolean admiteFechaFutura() {
+		return true;
 	}
 
 	/** El rechazo restituye la deuda desde el día en que se registra. */

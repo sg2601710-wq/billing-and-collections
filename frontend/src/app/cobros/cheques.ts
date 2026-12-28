@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { fechaCorta, importe } from '../formato';
 import { mensajeDeError } from '../mensaje-de-error';
 import { Accion, ChequeDialogo } from './cheque-dialogo';
@@ -13,7 +14,7 @@ const ESTADOS: Record<EstadoCheque, string> = {
 
 @Component({
   selector: 'app-cheques',
-  imports: [ChequeDialogo],
+  imports: [ChequeDialogo, RouterLink],
   templateUrl: './cheques.html',
 })
 export class Cheques {
