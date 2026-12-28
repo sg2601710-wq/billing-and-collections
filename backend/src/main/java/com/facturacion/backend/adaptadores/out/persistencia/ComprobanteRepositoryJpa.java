@@ -2,6 +2,7 @@ package com.facturacion.backend.adaptadores.out.persistencia;
 
 import com.facturacion.backend.dominio.Comprobante;
 import com.facturacion.backend.puertos.out.ComprobanteRepository;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -40,6 +41,15 @@ class ComprobanteRepositoryJpa implements ComprobanteRepository {
 	@Override
 	public Map<Long, Comprobante> listarPorNumero(String nro) {
 		return aDominio(comprobantes.findByNro(nro));
+	}
+
+	@Override
+	public Map<Long, Map<Long, Comprobante>> listarPorServicio() {
+		Map<Long, Map<Long, Comprobante>> porServicio = new HashMap<>();
+		comprobantes.findAllByOrderByFechaEmision().forEach(entidad -> porServicio
+				.computeIfAbsent(entidad.getServicioId(), id -> new LinkedHashMap<>())
+				.put(entidad.getId(), ComprobanteMapper.aDominio(entidad)));
+		return porServicio;
 	}
 
 	private static Map<Long, Comprobante> aDominio(List<ComprobanteEntity> entidades) {

@@ -17,4 +17,10 @@ public class Efectivo extends Pago {
 		verificarRecibido(fecha, monto, acreditaciones, hoy);
 		return new Efectivo(empresa, fecha, monto, hoy, BigDecimal.ZERO, acreditaciones);
 	}
+
+	/** El día en que se recibió (RF-022). */
+	@Override
+	protected LocalDate fechaDeEfecto() {
+		return getFechaPago();
+	}
 }

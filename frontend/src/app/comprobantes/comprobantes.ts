@@ -1,11 +1,11 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CobroDialogo } from '../cobros/cobro-dialogo';
 import { ConfirmarEliminacion } from '../confirmar-eliminacion';
 import { fechaCorta, importe, mes, sinTildes } from '../formato';
 import { mensajeDeError } from '../mensaje-de-error';
 import { ComprobanteDialogo } from './comprobante-dialogo';
-import { Comprobante, ComprobantesApi, titulo } from './comprobantes-api';
+import { Comprobante, ComprobantesApi, sePuedeCobrar, titulo } from './comprobantes-api';
 
 @Component({
   selector: 'app-comprobantes',
@@ -27,7 +27,9 @@ export class Comprobantes {
     this.todos().filter(({ estado }) => estado === 'PENDIENTE' || estado === 'VENCIDO'),
   );
 
-  protected readonly mostrar = signal('incompletos');
+  /** Viene de la dirección de la página: incompletos, sinCobrar o todos. */
+  readonly mostrar = input<string>();
+  protected readonly vista = linkedSignal(() => this.mostrar() ?? 'incompletos');
   protected readonly busqueda = signal('');
   /** Fecha de emisión, por ejemplo 2026-05-01. Vacía para no filtrar. */
   protected readonly emision = signal('');
@@ -35,9 +37,9 @@ export class Comprobantes {
     // Cada palabra puede ser parte del nombre o el número, para combinarlos.
     const palabras = sinTildes(this.busqueda()).split(/\s+/).filter(Boolean);
     const base =
-      this.mostrar() === 'todos'
+      this.vista() === 'todos'
         ? [...this.todos()].reverse()
-        : this.mostrar() === 'sinCobrar'
+        : this.vista() === 'sinCobrar'
           ? this.sinCobrar()
           : this.incompletos();
     return base.filter(
@@ -59,9 +61,7 @@ export class Comprobantes {
 
   protected readonly titulo = titulo;
 
-  protected sePuedeCobrar({ estado, faltantes }: Comprobante): boolean {
-    return (estado === 'PENDIENTE' || estado === 'VENCIDO') && faltantes.length === 0;
-  }
+  protected readonly sePuedeCobrar = sePuedeCobrar;
 
   /** Distingue los que todavía no tienen número. */
   protected nombre(comprobante: Comprobante): string {

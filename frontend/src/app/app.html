@@ -7,6 +7,16 @@
     <ul class="mt-4 grid gap-1">
       <li>
         <a
+          routerLink="/"
+          [routerLinkActiveOptions]="{ exact: true }"
+          routerLinkActive="bg-primary text-on-primary"
+          ariaCurrentWhenActive="page"
+          class="block rounded-sm px-3 py-2 font-semibold transition-colors duration-[120ms] not-aria-[current=page]:hover:bg-surface-high"
+          >Inicio</a
+        >
+      </li>
+      <li>
+        <a
           routerLink="/comprobantes/generar"
           routerLinkActive="bg-primary text-on-primary"
           ariaCurrentWhenActive="page"
@@ -22,6 +32,15 @@
           ariaCurrentWhenActive="page"
           class="block rounded-sm px-3 py-2 font-semibold transition-colors duration-[120ms] not-aria-[current=page]:hover:bg-surface-high"
           >Comprobantes</a
+        >
+      </li>
+      <li>
+        <a
+          routerLink="/deuda"
+          routerLinkActive="bg-primary text-on-primary"
+          ariaCurrentWhenActive="page"
+          class="block rounded-sm px-3 py-2 font-semibold transition-colors duration-[120ms] not-aria-[current=page]:hover:bg-surface-high"
+          >Deuda</a
         >
       </li>
       <li>

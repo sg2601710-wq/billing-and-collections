@@ -88,7 +88,7 @@ class PagoTest {
 		Cheque cheque = cheque();
 		assertEquals("20-12345678-3", cheque.getCuitEmisor());
 		assertEquals(MARZO_31.plusDays(10), cheque.getFechaPago());
-		assertTrue(cheque.estaVigente());
+		assertTrue(cheque.estaVigente(MARZO_31));
 	}
 
 	@Test
@@ -96,7 +96,7 @@ class PagoTest {
 		Cheque cheque = cheque();
 		cheque.entregar("Proveedor", "Pago de insumos");
 		cheque.rechazar(MARZO_31);
-		assertFalse(cheque.estaVigente());
+		assertFalse(cheque.estaVigente(MARZO_31));
 		assertNull(cheque.getDestinatario());
 		assertEquals(1, cheque.getAcreditaciones().size());
 		assertThrows(ReglaDeNegocioException.class, () -> cheque.rechazar(MARZO_31));
@@ -110,7 +110,7 @@ class PagoTest {
 		cheque.depositar(new Banco("Macro"));
 		cheque.rechazar(MARZO_31);
 		Cheque corregido = cheque.sinRechazo(List.of());
-		assertTrue(corregido.estaVigente());
+		assertTrue(corregido.estaVigente(MARZO_31));
 		assertEquals(EstadoCheque.DEPOSITADO, corregido.getEstadoCheque());
 		assertNull(corregido.getFechaRechazo());
 	}
@@ -124,6 +124,36 @@ class PagoTest {
 		assertNull(cheque.getDestinatario());
 		assertNull(cheque.getMotivoEntrega());
 		assertEquals(EstadoCheque.PENDIENTE_DE_LIQUIDACION, cheque.getEstadoCheque());
+	}
+
+	@Test
+	void elRechazoNoCambiaLosDiasAnteriores() { // RN-139
+		Cheque cheque = cheque();
+		cheque.rechazar(MARZO_31.plusDays(5));
+		assertTrue(cheque.estaVigente(MARZO_31.plusDays(4)));
+		assertFalse(cheque.estaVigente(MARZO_31.plusDays(5)));
+	}
+
+	@Test
+	void avisaALosVeinteDiasDeLaFechaDeCobro() { // RN-033: del 1 al 21 de marzo
+		Cheque cheque = cheque();
+		cheque.setFechaPago(LocalDate.of(2026, 3, 1));
+		assertFalse(cheque.estaDemorado(LocalDate.of(2026, 3, 20)));
+		assertTrue(cheque.estaDemorado(LocalDate.of(2026, 3, 21)));
+		cheque.depositar(new Banco("Macro"));
+		assertFalse(cheque.estaDemorado(LocalDate.of(2026, 3, 21)));
+	}
+
+	@Test
+	void elAnticipoCuentaDesdeQueSeRecibeElPago() { // RN-025, RF-022 y RN-177
+		Efectivo efectivo = Efectivo.recibir(new Empresa("Empresa"), MARZO_31.minusDays(3), new BigDecimal("120"),
+				List.of(new Acreditacion(new Recibo(), new BigDecimal("100"), MARZO_31.minusDays(3))), MARZO_31);
+		assertEquals(0, efectivo.disponible(MARZO_31.minusDays(4)).signum());
+		assertEquals(new BigDecimal("20"), efectivo.disponible(MARZO_31.minusDays(3)));
+		Transferencia transferencia = transferencia("1", "Macro", "50");
+		transferencia.setFechaPago(MARZO_31.minusDays(3));
+		assertEquals(0, transferencia.disponible(MARZO_31.minusDays(1)).signum());
+		assertEquals(new BigDecimal("50"), transferencia.disponible(MARZO_31));
 	}
 
 	private static Cheque cheque() {

@@ -3,6 +3,7 @@ package com.facturacion.backend.adaptadores.out.persistencia;
 import com.facturacion.backend.dominio.Servicio;
 import com.facturacion.backend.puertos.out.ComprobanteRepository;
 import com.facturacion.backend.puertos.out.ServicioRepository;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,6 +40,15 @@ class ServicioRepositoryJpa implements ServicioRepository {
 		servicios.findByEmpresaIdOrderByNombre(empresaId)
 				.forEach(entidad -> porId.put(entidad.getId(), aDominio(entidad)));
 		return porId;
+	}
+
+	@Override
+	public Map<Long, Map<Long, Servicio>> listarPorEmpresa() {
+		Map<Long, Map<Long, Servicio>> porEmpresa = new HashMap<>();
+		servicios.findAllByOrderByNombre().forEach(entidad -> porEmpresa
+				.computeIfAbsent(entidad.getEmpresaId(), id -> new LinkedHashMap<>())
+				.put(entidad.getId(), aDominio(entidad)));
+		return porEmpresa;
 	}
 
 	@Override

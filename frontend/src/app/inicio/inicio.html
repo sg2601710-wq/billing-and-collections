@@ -1,0 +1,162 @@
+<h1 class="text-[1.75rem]/[2.125rem] font-bold tracking-tight">Inicio</h1>
+
+<div role="status">
+  @if (aviso()) {
+    <p class="mt-4 rounded-sm bg-success-container px-4 py-3 text-on-success-container">
+      {{ aviso() }}
+    </p>
+  }
+</div>
+
+@if (errorDeCarga(); as error) {
+  <div role="alert" class="mensaje-error mt-4 flex items-center justify-between gap-4">
+    <p>{{ error }}</p>
+    <button type="button" class="boton shrink-0" (click)="reintentar()">Volver a intentar</button>
+  </div>
+}
+
+<section class="mt-6" aria-labelledby="titulo-acciones">
+  <h2 id="titulo-acciones" class="text-xl font-semibold">¿Qué querés hacer?</h2>
+  <ul class="mt-3 grid grid-cols-2 gap-4">
+    <li>
+      <a
+        routerLink="/comprobantes/generar"
+        class="block h-full rounded-sm border border-outline-variant bg-surface-lowest px-4 py-3 transition-colors duration-[120ms] hover:bg-surface-high"
+      >
+        <span class="block font-semibold text-primary underline">Generar comprobantes</span>
+        <span class="block">{{
+          porGenerar() === null
+            ? '…'
+            : porGenerar() === 0
+              ? 'Está todo generado'
+              : porGenerar() === 1
+                ? '1 pendiente de generar'
+                : porGenerar() + ' pendientes de generar'
+        }}</span>
+      </a>
+    </li>
+    <li>
+      <a
+        routerLink="/comprobantes"
+        [queryParams]="{ mostrar: 'incompletos' }"
+        class="block h-full rounded-sm border border-outline-variant bg-surface-lowest px-4 py-3 transition-colors duration-[120ms] hover:bg-surface-high"
+      >
+        <span class="block font-semibold text-primary underline">Completar comprobantes</span>
+        <span class="block">{{
+          porCompletar() === null
+            ? '…'
+            : porCompletar() === 0
+              ? 'Están todos completos'
+              : porCompletar() === 1
+                ? '1 pendiente de completar'
+                : porCompletar() + ' pendientes de completar'
+        }}</span>
+      </a>
+    </li>
+    <li>
+      <a
+        routerLink="/comprobantes"
+        [queryParams]="{ mostrar: 'sinCobrar' }"
+        class="block h-full rounded-sm border border-outline-variant bg-surface-lowest px-4 py-3 transition-colors duration-[120ms] hover:bg-surface-high"
+      >
+        <span class="block font-semibold text-primary underline">Registrar un cobro</span>
+        <span class="block">Elegí el comprobante que te pagaron</span>
+      </a>
+    </li>
+    <li>
+      <a
+        routerLink="/deuda"
+        class="block h-full rounded-sm border border-outline-variant bg-surface-lowest px-4 py-3 transition-colors duration-[120ms] hover:bg-surface-high"
+      >
+        <span class="block font-semibold text-primary underline">Consultar una deuda</span>
+        <span class="block">Mirá cuánto debe una empresa</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+<section class="mt-8" aria-labelledby="titulo-vencida">
+  <h2 id="titulo-vencida" class="text-xl font-semibold">Deuda vencida</h2>
+  @if (vencidas.hasValue()) {
+    <ul class="mt-3 grid gap-3">
+      @for (deuda of vencidas.value(); track deuda.empresaId) {
+        <li class="rounded-sm border border-outline-variant bg-surface-lowest px-4 py-3">
+          <details>
+            <summary class="cursor-pointer">
+              <span class="font-semibold wrap-anywhere">{{ deuda.empresa }}</span>
+              debe
+              <span class="font-semibold text-error">{{ importe(deuda.vencido) }}</span>
+              vencidos hace {{ dias(deuda) }}
+              @if (tieneAnticipo(deuda)) {
+                <span class="block">
+                  Tiene {{ importe(deuda.anticipo) }} de anticipo disponible, sin descontar.
+                </span>
+              }
+            </summary>
+            <ul class="mt-3 grid gap-3 border-t border-outline-variant pt-3">
+              @for (comprobante of deuda.comprobantes; track comprobante.id) {
+                <li class="flex items-center justify-between gap-4">
+                  <span>
+                    <span class="block font-semibold">{{ titulo(comprobante) }}</span>
+                    Emisión: {{ fechaCorta(comprobante.fechaEmision) }}. Saldo:
+                    {{ importe(comprobante.saldo!) }}. Venció el
+                    {{ fechaCorta(comprobante.vencimiento!) }}.
+                  </span>
+                  @if (sePuedeCobrar(comprobante)) {
+                    <button
+                      type="button"
+                      class="boton shrink-0"
+                      [attr.aria-label]="'Cobrar: ' + titulo(comprobante) + ', ' + deuda.empresa"
+                      (click)="cobrar(comprobante)"
+                    >
+                      Cobrar
+                    </button>
+                  }
+                </li>
+              }
+            </ul>
+            <a
+              routerLink="/deuda"
+              [queryParams]="{ empresa: deuda.empresaId }"
+              class="mt-3 inline-block font-semibold text-primary underline"
+              >Ver toda la deuda de {{ deuda.empresa }}</a
+            >
+          </details>
+        </li>
+      } @empty {
+        <li>Nadie tiene deuda vencida.</li>
+      }
+    </ul>
+  } @else if (!vencidas.error()) {
+    <p role="status" class="mt-3">Cargando la deuda…</p>
+  }
+</section>
+
+@if (chequesDemorados().length) {
+  <section class="mt-8" aria-labelledby="titulo-cheques">
+    <h2 id="titulo-cheques" class="text-xl font-semibold">Cheques sin depositar ni entregar</h2>
+    <p class="text-on-surface-variant">Pasaron 20 días o más desde su fecha de cobro.</p>
+    <ul class="mt-3 grid gap-3">
+      @for (cheque of chequesDemorados(); track cheque.id) {
+        <li class="rounded-sm border border-outline-variant bg-surface-lowest px-4 py-3">
+          <span class="font-semibold">Cheque {{ cheque.nroCheque }}</span> de {{ cheque.empresa }},
+          por {{ importe(cheque.monto) }}. Se cobraba el {{ fechaCorta(cheque.fechaDeCobro) }}.
+        </li>
+      }
+    </ul>
+    <a routerLink="/cheques" class="mt-3 inline-block font-semibold text-primary underline"
+      >Ir a Cheques</a
+    >
+  </section>
+}
+
+@if (aCobrar(); as comprobante) {
+  <app-cobro-dialogo
+    [empresaId]="comprobante.empresaId"
+    [empresa]="comprobante.empresa"
+    [cuit]="comprobante.cuit"
+    [elegido]="comprobante.id"
+    (guardado)="cobrado($event)"
+    (cerrado)="aCobrar.set(null)"
+  />
+}

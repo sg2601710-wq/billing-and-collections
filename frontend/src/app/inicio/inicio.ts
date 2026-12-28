@@ -1,0 +1,76 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { CobroDialogo } from '../cobros/cobro-dialogo';
+import { CobrosApi } from '../cobros/cobros-api';
+import {
+  Comprobante,
+  ComprobantesApi,
+  Deuda,
+  sePuedeCobrar,
+  titulo,
+} from '../comprobantes/comprobantes-api';
+import { aCentavos, fechaCorta, importe } from '../formato';
+import { mensajeDeError } from '../mensaje-de-error';
+
+/** Lo que hay que atender y las cuatro acciones principales (RF-025 y RNF-03). */
+@Component({
+  selector: 'app-inicio',
+  imports: [CobroDialogo, RouterLink],
+  templateUrl: './inicio.html',
+})
+export class Inicio {
+  private readonly api = inject(ComprobantesApi);
+
+  protected readonly pendientes = this.api.pendientes();
+  protected readonly incompletos = this.api.cantidadDeIncompletos();
+  protected readonly vencidas = this.api.vencidas();
+  protected readonly cheques = inject(CobrosApi).cheques();
+  private readonly consultas = [this.pendientes, this.incompletos, this.vencidas, this.cheques];
+
+  protected readonly errorDeCarga = computed(() => {
+    const fallida = this.consultas.find((consulta) => consulta.error());
+    return fallida && mensajeDeError(fallida.error());
+  });
+  protected readonly porGenerar = computed(() =>
+    this.pendientes.hasValue()
+      ? this.pendientes.value().filter(({ sinRecordatorio }) => !sinRecordatorio).length
+      : null,
+  );
+  protected readonly porCompletar = computed(() =>
+    this.incompletos.hasValue() ? this.incompletos.value() : null,
+  );
+  protected readonly chequesDemorados = computed(() =>
+    this.cheques.hasValue() ? this.cheques.value().filter(({ demorado }) => demorado) : [],
+  );
+
+  protected readonly fechaCorta = fechaCorta;
+  protected readonly importe = importe;
+  protected readonly titulo = titulo;
+  protected readonly sePuedeCobrar = sePuedeCobrar;
+  protected readonly aviso = signal('');
+  protected readonly aCobrar = signal<Comprobante | null>(null);
+
+  protected tieneAnticipo({ anticipo }: Deuda): boolean {
+    return aCentavos(anticipo) > 0;
+  }
+
+  /** El mayor atraso de la empresa. */
+  protected dias({ comprobantes }: Deuda): string {
+    const dias = Math.max(...comprobantes.map(({ diasVencido }) => diasVencido ?? 0));
+    return dias === 1 ? '1 día' : `${dias} días`;
+  }
+
+  protected cobrar(comprobante: Comprobante): void {
+    this.aviso.set('');
+    this.aCobrar.set(comprobante);
+  }
+
+  protected cobrado(aviso: string): void {
+    this.aviso.set(aviso);
+    this.vencidas.reload();
+  }
+
+  protected reintentar(): void {
+    this.consultas.forEach((consulta) => consulta.reload());
+  }
+}

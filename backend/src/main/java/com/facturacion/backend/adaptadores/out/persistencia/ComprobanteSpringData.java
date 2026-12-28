@@ -9,4 +9,6 @@ interface ComprobanteSpringData extends JpaRepository<ComprobanteEntity, Long> {
 
 	/** Como mucho una factura y un recibo, que se numeran por separado. */
 	List<ComprobanteEntity> findByNro(String nro);
+
+	List<ComprobanteEntity> findAllByOrderByFechaEmision();
 }

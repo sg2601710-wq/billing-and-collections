@@ -152,32 +152,43 @@ public abstract class Comprobante {
 		return nro != null && cuitEmpresa != null && montoTotal != null && descripcion != null;
 	}
 
-	/** Lo que se debe: el total menos lo cobrado, lo retenido y la diferencia aceptada (decisión 004). */
-	public BigDecimal saldo(List<Acreditacion> cobros) {
-		BigDecimal retenido = retenciones.stream().map(Retencion::getImporte).reduce(BigDecimal.ZERO, BigDecimal::add);
+	/**
+	 * Lo que se debe al cierre de ese día: el total menos lo cobrado, lo retenido y la diferencia aceptada (decisión
+	 * 004). Los cobros son los que contaban ese día.
+	 */
+	public BigDecimal saldo(List<Acreditacion> cobros, LocalDate cierre) {
+		BigDecimal retenido = retenciones.stream().filter(retencion -> !retencion.getFecha().isAfter(cierre))
+				.map(Retencion::getImporte).reduce(BigDecimal.ZERO, BigDecimal::add);
 		return montoTotal.subtract(Acreditacion.sumar(cobros)).subtract(retenido).subtract(diferenciaAceptada)
 				.max(BigDecimal.ZERO);
 	}
 
-	/** Vacío si todavía no suma deuda. Vence después de los 30 días corridos (RN-064). */
-	public Optional<EstadoComprobante> estado(List<Acreditacion> cobros, LocalDate hoy) {
-		if (fechaInicioDeuda == null) {
+	/**
+	 * Situación al cierre de ese día. Vacío si todavía no sumaba deuda. Un cobro anterior a completarlo la adelanta
+	 * (RF-008).
+	 */
+	public Optional<EstadoComprobante> estado(List<Acreditacion> cobros, LocalDate cierre) {
+		if (fechaInicioDeuda == null || (fechaInicioDeuda.isAfter(cierre) && cobros.isEmpty())) {
 			return Optional.empty();
 		}
-		if (saldo(cobros).signum() == 0) {
+		if (saldo(cobros, cierre).signum() == 0) {
 			return Optional.of(EstadoComprobante.PAGADO);
 		}
-		return Optional.of(hoy.isAfter(fechaInicioPlazo.plusDays(DIAS_DE_PLAZO)) ? EstadoComprobante.VENCIDO
-				: EstadoComprobante.PENDIENTE);
+		return Optional.of(cierre.isAfter(vencimiento()) ? EstadoComprobante.VENCIDO : EstadoComprobante.PENDIENTE);
+	}
+
+	/** A los 30 días corridos (RN-064). Solo si ya empezó el plazo. */
+	public LocalDate vencimiento() {
+		return fechaInicioPlazo.plusDays(DIAS_DE_PLAZO);
 	}
 
 	/** Comprueba que se le pueda aplicar ese importe, además de lo ya cobrado. */
-	public void verificarCobro(Empresa empresa, BigDecimal importe, List<Acreditacion> cobros) {
+	public void verificarCobro(Empresa empresa, BigDecimal importe, List<Acreditacion> cobros, LocalDate hoy) {
 		if (!datosFaltantes(empresa).isEmpty()) {
 			throw new ReglaDeNegocioException("Hay un comprobante sin completar en el reparto. Completá primero sus datos.");
 		}
 		Pago.verificarImporte(importe);
-		if (importe.compareTo(saldo(cobros)) > 0) {
+		if (importe.compareTo(saldo(cobros, hoy)) > 0) {
 			throw new ReglaDeNegocioException("Revisá el reparto: " + identificacion() + " debe menos que lo aplicado.");
 		}
 	}

@@ -31,9 +31,23 @@ public abstract class Pago {
 		this.acreditaciones = List.copyOf(acreditaciones);
 	}
 
-	/** Si reduce la deuda. Uno rechazado o cancelado conserva sus acreditaciones, pero no cuenta. */
-	public boolean estaVigente() {
+	/** Si cuenta al cierre de ese día. Uno rechazado o cancelado conserva sus acreditaciones, pero deja de contar. */
+	public boolean estaVigente(LocalDate cierre) {
 		return true;
+	}
+
+	/** Desde cuándo cuenta: el día en que se registró, salvo en efectivo. */
+	protected LocalDate fechaDeEfecto() {
+		return fechaRegistro;
+	}
+
+	/** Anticipo sin aplicar al cierre de ese día (RN-025). */
+	public BigDecimal disponible(LocalDate cierre) {
+		if (fechaDeEfecto().isAfter(cierre) || !estaVigente(cierre)) {
+			return BigDecimal.ZERO;
+		}
+		return monto.subtract(montoDescartado).subtract(Acreditacion.sumar(
+				acreditaciones.stream().filter(acreditacion -> !acreditacion.getFecha().isAfter(cierre)).toList()));
 	}
 
 	/** Propone cubrir cada saldo en el orden recibido, hasta donde alcance. Devuelve un importe por saldo (RN-021). */

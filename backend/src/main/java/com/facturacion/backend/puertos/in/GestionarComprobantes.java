@@ -7,21 +7,39 @@ import com.facturacion.backend.dominio.Pago;
 import com.facturacion.backend.dominio.TipoComprobante;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
+import java.util.stream.Stream;
 
 public interface GestionarComprobantes {
 
 	record Registrado(Long id, Long empresaId, Empresa empresa, Long servicioId, String servicio,
 			Comprobante comprobante, List<Aplicado> pagos) {
 
-		/** Lo que reduce la deuda, sin los cheques rechazados ni las transferencias canceladas. */
-		public List<Acreditacion> cobros() {
-			return pagos.stream().filter(aplicado -> aplicado.pago().estaVigente()).map(Aplicado::acreditacion).toList();
+		/** Lo que reducía la deuda al cierre de ese día, sin los cheques rechazados ni las transferencias canceladas. */
+		public List<Acreditacion> cobros(LocalDate cierre) {
+			return aplicados(cierre).map(Aplicado::acreditacion).toList();
+		}
+
+		/** La del pago que completó el saldo (RN-141). Vacía si no tenía pagos. */
+		public Optional<LocalDate> fechaDelUltimoPago(LocalDate cierre) {
+			return aplicados(cierre).map(aplicado -> aplicado.pago().getFechaPago()).max(Comparator.naturalOrder());
+		}
+
+		private Stream<Aplicado> aplicados(LocalDate cierre) {
+			return pagos.stream().filter(aplicado -> aplicado.pago().estaVigente(cierre)
+					&& !aplicado.acreditacion().getFecha().isAfter(cierre));
 		}
 	}
 
 	/** Un pago y la parte que se aplicó al comprobante. */
 	record Aplicado(Pago pago, Acreditacion acreditacion) {
+	}
+
+	/** Lo que debía la empresa al cierre de un día. El anticipo no se descuenta del saldo (RN-151). */
+	record Deuda(Long empresaId, Empresa empresa, BigDecimal saldo, BigDecimal vencido, BigDecimal anticipo,
+			List<Registrado> comprobantes) {
 	}
 
 	/** Puede haber datos sin completar. Sin total, el de una factura se calcula con el IVA. Los recibos no tienen neto. */
@@ -31,6 +49,15 @@ public interface GestionarComprobantes {
 
 	/** Los de todas las empresas, por fecha de emisión y nombre de la empresa. */
 	List<Registrado> listar();
+
+	/** Los de la empresa, por fecha de emisión. */
+	List<Registrado> listar(Long empresaId);
+
+	/** Con todos los comprobantes que ya sumaban deuda ese día, también los pagados (RF-015). */
+	Deuda consultarDeuda(Long empresaId, LocalDate cierre);
+
+	/** De las empresas que hoy tienen deuda vencida, solo con los comprobantes vencidos (RF-025). */
+	List<Deuda> listarVencidas();
 
 	/** Genera el comprobante de un trabajo eventual. Se puede completar después. */
 	Registrado generarEventual(Long empresaId, Long servicioId, TipoComprobante tipo, Datos datos);

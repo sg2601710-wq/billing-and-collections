@@ -1,0 +1,209 @@
+<h1 class="text-[1.75rem]/[2.125rem] font-bold tracking-tight">Deuda por empresa</h1>
+
+<div role="status">
+  @if (aviso()) {
+    <p class="mt-4 rounded-sm bg-success-container px-4 py-3 text-on-success-container">
+      {{ aviso() }}
+    </p>
+  }
+</div>
+
+<search class="mt-6 flex flex-wrap items-end gap-4">
+  <div class="w-full max-w-md">
+    <label for="empresa" class="font-semibold">Empresa</label>
+    <select
+      #selector
+      id="empresa"
+      class="campo mt-1 block"
+      (change)="empresaId.set(selector.value); aviso.set('')"
+    >
+      <option value="" [selected]="!empresaId()">Elegí…</option>
+      @for (opcion of empresas.hasValue() ? empresas.value() : []; track opcion.id) {
+        <option [value]="opcion.id" [selected]="empresaId() === '' + opcion.id">
+          {{ opcion.nombre }}{{ opcion.cuit ? ' (' + opcion.cuit + ')' : '' }}
+        </option>
+      }
+    </select>
+  </div>
+  <div>
+    <label for="cierre" class="font-semibold">Al cierre del día</label>
+    <input
+      #dia
+      id="cierre"
+      type="date"
+      class="campo mt-1 block"
+      [max]="hoy"
+      [value]="cierre()"
+      (change)="cierre.set(dia.value); aviso.set('')"
+    />
+  </div>
+  <label class="flex min-h-10 w-fit cursor-pointer items-center gap-3">
+    <input
+      #pagados
+      type="checkbox"
+      class="size-5 accent-primary"
+      [checked]="conPagados()"
+      (change)="conPagados.set(pagados.checked)"
+    />
+    Incluir los pagados
+  </label>
+</search>
+
+@if (empresas.error() || deuda.error()) {
+  <div role="alert" class="mensaje-error mt-4 flex items-center justify-between gap-4">
+    <p>{{ errorDeCarga() }}</p>
+    <button type="button" class="boton shrink-0" (click)="reintentar()">Volver a intentar</button>
+  </div>
+} @else if (!empresaId()) {
+  <p class="mt-6">Elegí una empresa para ver cuánto debe.</p>
+} @else if (!cierre()) {
+  <p class="mt-6">Indicá la fecha de la consulta.</p>
+} @else if (!deuda.hasValue()) {
+  <p role="status" class="mt-6">Cargando la deuda…</p>
+} @else {
+  @let actual = deuda.value();
+  @if (!esHoy()) {
+    <div
+      class="mt-4 flex items-center justify-between gap-4 rounded-sm bg-warning-container px-4 py-3 text-on-warning-container"
+    >
+      <p>
+        Así estaba al cierre del {{ fecha(cierre()) }}. Para cobrar, volvé a la situación actual.
+      </p>
+      <button type="button" class="boton shrink-0" (click)="verSituacionActual()">
+        Ver situación actual
+      </button>
+    </div>
+  }
+  <dl class="mt-6 grid grid-cols-3 gap-4 border border-outline-variant bg-surface-lowest px-4 py-3">
+    <div>
+      <dt>Saldo pendiente</dt>
+      <dd class="font-mono text-xl font-semibold tabular-nums wrap-anywhere">
+        {{ importe(actual.saldo) }}
+      </dd>
+    </div>
+    <div>
+      <dt>Parte vencida</dt>
+      <dd
+        class="font-mono text-xl font-semibold tabular-nums wrap-anywhere"
+        [class.text-error]="!esCero(actual.vencido)"
+      >
+        {{ importe(actual.vencido) }}
+      </dd>
+    </div>
+    <div>
+      <dt>Anticipo disponible, sin descontar</dt>
+      <dd class="font-mono text-xl font-semibold tabular-nums wrap-anywhere">
+        {{ importe(actual.anticipo) }}
+      </dd>
+    </div>
+  </dl>
+
+  @if (visibles().length) {
+    <div class="mt-6 rounded-sm border border-outline-variant bg-surface-lowest">
+      <table class="w-full text-left">
+        <caption class="sr-only">
+          Comprobantes de la empresa, del más antiguo al más reciente
+        </caption>
+        <thead class="bg-surface-low">
+          <tr class="border-b border-outline-variant">
+            <th scope="col" class="px-4 py-2 font-semibold">Comprobante</th>
+            <th scope="col" class="px-4 py-2 font-semibold">Situación</th>
+            <th scope="col" class="px-4 py-2 text-right font-semibold">Total</th>
+            <th scope="col" class="px-4 py-2 text-right font-semibold">Saldo</th>
+            @if (esHoy()) {
+              <th scope="col" class="w-px px-4 py-2 font-semibold">Acciones</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (comprobante of visibles(); track comprobante.id) {
+            <tr
+              class="border-b border-outline-variant align-top transition-colors duration-[120ms] last:border-b-0 hover:bg-surface-low"
+            >
+              <th scope="row" class="px-4 py-2 font-normal">
+                <span class="block font-semibold">{{ titulo(comprobante) }}</span>
+                <span class="block">Emisión: {{ fechaCorta(comprobante.fechaEmision) }}</span>
+                @if (comprobante.pagos.length) {
+                  <details class="mt-1">
+                    <summary class="cursor-pointer font-semibold text-primary">
+                      {{ comprobante.pagos.length }}
+                      {{ comprobante.pagos.length === 1 ? 'pago' : 'pagos' }}
+                    </summary>
+                    <ul class="mt-1 grid gap-2">
+                      @for (pago of comprobante.pagos; track $index) {
+                        <li>
+                          {{ fechaCorta(pago.fecha) }} · {{ pago.medio }} ·
+                          {{ importe(pago.importe) }}
+                        </li>
+                      }
+                    </ul>
+                  </details>
+                }
+              </th>
+              <td class="px-4 py-2">
+                @switch (comprobante.estado) {
+                  @case ('PAGADO') {
+                    <span class="insignia bg-success-container text-on-success-container"
+                      >Pagado</span
+                    >
+                    @if (comprobante.fechaDePago) {
+                      <span class="block">El {{ fechaCorta(comprobante.fechaDePago) }}</span>
+                    }
+                  }
+                  @case ('VENCIDO') {
+                    <span class="insignia bg-error-container text-on-error-container">Vencido</span>
+                    <span class="block">
+                      Hace {{ comprobante.diasVencido }}
+                      {{ comprobante.diasVencido === 1 ? 'día' : 'días' }}
+                    </span>
+                  }
+                  @default {
+                    <span class="insignia bg-surface-high">Pendiente</span>
+                    <span class="block">Vence el {{ fechaCorta(comprobante.vencimiento!) }}</span>
+                  }
+                }
+              </td>
+              <td class="px-4 py-2 text-right font-mono whitespace-nowrap tabular-nums">
+                {{ importe(comprobante.montoTotal!) }}
+              </td>
+              <td class="px-4 py-2 text-right font-mono whitespace-nowrap tabular-nums">
+                {{ importe(comprobante.saldo!) }}
+              </td>
+              @if (esHoy()) {
+                <td class="px-4 py-2">
+                  @if (sePuedeCobrar(comprobante)) {
+                    <button
+                      type="button"
+                      class="boton"
+                      [attr.aria-label]="'Cobrar: ' + titulo(comprobante)"
+                      (click)="cobrar(comprobante)"
+                    >
+                      Cobrar
+                    </button>
+                  }
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <p class="mt-6">
+      {{
+        conPagados() ? 'No tenía comprobantes ese día.' : 'No hay comprobantes pendientes de pago.'
+      }}
+    </p>
+  }
+}
+
+@if (aCobrar(); as comprobante) {
+  <app-cobro-dialogo
+    [empresaId]="comprobante.empresaId"
+    [empresa]="comprobante.empresa"
+    [cuit]="comprobante.cuit"
+    [elegido]="comprobante.id"
+    (guardado)="cobrado($event)"
+    (cerrado)="aCobrar.set(null)"
+  />
+}

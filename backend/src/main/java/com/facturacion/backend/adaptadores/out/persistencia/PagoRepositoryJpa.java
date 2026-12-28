@@ -43,7 +43,7 @@ class PagoRepositoryJpa implements PagoRepository {
 
 	@Override
 	public Map<Long, Pago> listar() {
-		return aDominio(pagos.findAllByOrderByFechaPago());
+		return aDominio(pagos.findAllByOrderByFechaPago(), empresas.listar());
 	}
 
 	@Override
@@ -61,8 +61,27 @@ class PagoRepositoryJpa implements PagoRepository {
 		pagos.deleteById(id);
 	}
 
+	@Override
+	public Map<Long, Pago> listarPorDeudora(Long empresaId) {
+		return aDominio(pagos.findByDeudora(empresaId));
+	}
+
+	@Override
+	public Map<Long, Pago> listarPorNumeroDeOperacion(String nro) {
+		return aDominio(pagos.findByNroOperacion(nro));
+	}
+
+	@Override
+	public Map<Long, Pago> listarCheques() {
+		return aDominio(pagos.findCheques());
+	}
+
 	private Map<Long, Pago> aDominio(List<PagoEntity> entidades) {
-		Map<Long, Empresa> porEmpresa = new HashMap<>();
+		return aDominio(entidades, new HashMap<>());
+	}
+
+	/** Busca las empresas que falten en el mapa. */
+	private Map<Long, Pago> aDominio(List<PagoEntity> entidades, Map<Long, Empresa> porEmpresa) {
 		Map<Long, Pago> porId = new LinkedHashMap<>();
 		entidades.forEach(entidad -> porId.put(entidad.getId(), PagoMapper.aDominio(entidad, porEmpresa
 				.computeIfAbsent(entidad.getEmpresaId(), id -> empresas.buscar(id).orElseThrow()))));

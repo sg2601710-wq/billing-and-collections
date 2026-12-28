@@ -76,6 +76,9 @@ export class Servicios {
       faltantes: [],
       saldo: null,
       estado: null,
+      vencimiento: null,
+      diasVencido: null,
+      fechaDePago: null,
       pagos: [],
     });
   }

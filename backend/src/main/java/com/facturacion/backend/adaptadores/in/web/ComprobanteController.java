@@ -4,6 +4,7 @@ import com.facturacion.backend.dominio.Factura;
 import com.facturacion.backend.dominio.TipoComprobante;
 import com.facturacion.backend.puertos.in.GestionarComprobantes;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -29,6 +30,35 @@ class ComprobanteController {
 	@GetMapping("/api/comprobantes")
 	List<ComprobanteResponse> listar() {
 		return comprobantes.listar().stream().map(ComprobanteResponse::de).toList();
+	}
+
+	record DeudaResponse(Long empresaId, String empresa, String cuit, String saldo, String vencido, String anticipo,
+			List<ComprobanteResponse> comprobantes) {
+
+		static DeudaResponse de(GestionarComprobantes.Deuda deuda, LocalDate cierre) {
+			return new DeudaResponse(deuda.empresaId(), deuda.empresa().getNombre(), deuda.empresa().getCuit(),
+					HonorariosResponse.texto(deuda.saldo()), HonorariosResponse.texto(deuda.vencido()),
+					HonorariosResponse.texto(deuda.anticipo()),
+					deuda.comprobantes().stream().map(registrado -> ComprobanteResponse.de(registrado, cierre)).toList());
+		}
+	}
+
+	/** Para el aviso de la pantalla inicial. */
+	@GetMapping("/api/comprobantes/incompletos")
+	int contarIncompletos() {
+		return (int) comprobantes.listar().stream()
+				.filter(registrado -> !registrado.comprobante().datosFaltantes(registrado.empresa()).isEmpty()).count();
+	}
+
+	/** Al cierre de ese día, que puede ser hoy o uno anterior. */
+	@GetMapping("/api/empresas/{empresaId}/deuda")
+	DeudaResponse consultarDeuda(@PathVariable Long empresaId, @RequestParam LocalDate cierre) {
+		return DeudaResponse.de(comprobantes.consultarDeuda(empresaId, cierre), cierre);
+	}
+
+	@GetMapping("/api/deudas-vencidas")
+	List<DeudaResponse> listarVencidas() {
+		return comprobantes.listarVencidas().stream().map(deuda -> DeudaResponse.de(deuda, LocalDate.now())).toList();
 	}
 
 	/** Lo muestra el formulario mientras se escribe el neto. */

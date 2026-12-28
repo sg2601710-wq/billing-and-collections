@@ -1,7 +1,17 @@
 import { Routes } from '@angular/router';
 
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'comprobantes/generar' },
+  {
+    path: '',
+    pathMatch: 'full',
+    title: 'Inicio · Sistema de Facturación',
+    loadComponent: () => import('./inicio/inicio').then((m) => m.Inicio),
+  },
+  {
+    path: 'deuda',
+    title: 'Deuda · Sistema de Facturación',
+    loadComponent: () => import('./deuda/consulta-de-deuda').then((m) => m.ConsultaDeDeuda),
+  },
   {
     path: 'comprobantes/generar',
     title: 'Generar comprobantes · Sistema de Facturación',

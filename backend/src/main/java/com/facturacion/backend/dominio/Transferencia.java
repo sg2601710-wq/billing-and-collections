@@ -45,13 +45,13 @@ public class Transferencia extends Pago {
 	}
 
 	@Override
-	public boolean estaVigente() {
-		return fechaCancelacion == null;
+	public boolean estaVigente(LocalDate cierre) {
+		return fechaCancelacion == null || fechaCancelacion.isAfter(cierre);
 	}
 
 	/** Mismo banco de origen y número que otra vigente. Una cancelada no cuenta (RF-016). */
 	public boolean seRepiteCon(Transferencia otra) {
-		return otra.estaVigente() && bancoOrigen.esElMismoQue(otra.bancoOrigen)
+		return otra.fechaCancelacion == null && bancoOrigen.esElMismoQue(otra.bancoOrigen)
 				&& nroOperacion.equalsIgnoreCase(otra.nroOperacion);
 	}
 }

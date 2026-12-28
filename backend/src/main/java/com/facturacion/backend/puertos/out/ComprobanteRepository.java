@@ -22,4 +22,7 @@ public interface ComprobanteRepository {
 	Map<Long, Comprobante> listarPorNumero(String nro);
 
 	void eliminar(Long id);
+
+	/** Los de todos los servicios, según el id de cada uno y con el mismo orden que el listado. */
+	Map<Long, Map<Long, Comprobante>> listarPorServicio();
 }

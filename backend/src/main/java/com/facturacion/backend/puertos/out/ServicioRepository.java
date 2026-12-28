@@ -19,4 +19,7 @@ public interface ServicioRepository {
 	Map<Long, Servicio> listar(Long empresaId);
 
 	void eliminar(Long id);
+
+	/** Los de todas las empresas, según el id de cada una y con el mismo orden que el listado. */
+	Map<Long, Map<Long, Servicio>> listarPorEmpresa();
 }

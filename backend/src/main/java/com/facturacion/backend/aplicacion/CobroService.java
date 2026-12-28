@@ -42,8 +42,8 @@ class CobroService implements RegistrarCobros {
 	@Override
 	@Transactional(readOnly = true)
 	public List<Propuesta> proponer(Long empresaId, BigDecimal monto, Long elegidoId) {
-		List<Registrado> cobrables = comprobantes.listar().stream()
-				.filter(registrado -> registrado.empresaId().equals(empresaId) && sePuedeCobrar(registrado))
+		List<Registrado> cobrables = comprobantes.listar(empresaId).stream()
+				.filter(CobroService::sePuedeCobrar)
 				.sorted(Comparator.comparing((Registrado registrado) -> !registrado.id().equals(elegidoId))
 						.thenComparing(Registrado::comprobante, Comprobante.PRIORIDAD_DE_COBRO))
 				.toList();
@@ -58,7 +58,7 @@ class CobroService implements RegistrarCobros {
 	}
 
 	private static BigDecimal saldo(Registrado registrado) {
-		return registrado.comprobante().saldo(registrado.cobros());
+		return registrado.comprobante().saldo(registrado.cobros(LocalDate.now()), LocalDate.now());
 	}
 
 	@Override
@@ -76,7 +76,7 @@ class CobroService implements RegistrarCobros {
 		Transferencia transferencia = Transferencia.recibir(empresa, datos.fecha(), datos.monto(),
 				acreditar(empresaId, datos.aplicaciones(), hoy), hoy, datos.nroOperacion(),
 				banco(datos.bancoOrigenId()), banco(datos.bancoDestinoId()), datos.tipoCuenta());
-		pagos.listar().values().forEach(pago -> {
+		pagos.listarPorNumeroDeOperacion(transferencia.getNroOperacion()).values().forEach(pago -> {
 			if (pago instanceof Transferencia otra && transferencia.seRepiteCon(otra)) {
 				throw new ReglaDeNegocioException("Ya registraste la transferencia " + otra.getNroOperacion() + " del banco «"
 						+ otra.getBancoOrigen().getNombre() + "», de «" + otra.getEmpresa().getNombre()
@@ -100,11 +100,7 @@ class CobroService implements RegistrarCobros {
 	@Transactional(readOnly = true)
 	public Map<Long, Cheque> listarCheques() {
 		Map<Long, Cheque> cheques = new LinkedHashMap<>();
-		pagos.listar().forEach((id, pago) -> {
-			if (pago instanceof Cheque cheque) {
-				cheques.put(id, cheque);
-			}
-		});
+		pagos.listarCheques().forEach((id, pago) -> cheques.put(id, (Cheque) pago));
 		return cheques;
 	}
 
@@ -147,7 +143,8 @@ class CobroService implements RegistrarCobros {
 					.equals(anterior.getComprobante().identificacion())).findFirst().orElseThrow();
 			BigDecimal importe = anterior.getMontoAplicado().min(saldo(registrado));
 			if (importe.signum() > 0) {
-				registrado.comprobante().verificarCobro(registrado.empresa(), importe, registrado.cobros());
+				registrado.comprobante().verificarCobro(registrado.empresa(), importe,
+					registrado.cobros(LocalDate.now()), LocalDate.now());
 				acreditaciones.add(new Acreditacion(registrado.comprobante(), importe, anterior.getFecha()));
 			}
 		});
@@ -177,14 +174,15 @@ class CobroService implements RegistrarCobros {
 	}
 
 	private List<Acreditacion> acreditar(Long empresaId, Map<Long, BigDecimal> aplicaciones, LocalDate fecha) {
-		List<Registrado> registrados = comprobantes.listar();
+		List<Registrado> registrados = comprobantes.listar(empresaId);
 		List<Acreditacion> acreditaciones = new ArrayList<>();
 		aplicaciones.forEach((id, importe) -> {
 			Registrado registrado = registrados.stream()
-					.filter(otro -> otro.id().equals(id) && otro.empresaId().equals(empresaId)).findFirst()
+					.filter(otro -> otro.id().equals(id)).findFirst()
 					.orElseThrow(() -> new NoEncontradoException(
 							"Un comprobante del reparto no existe o fue eliminado. Actualizá el listado."));
-			registrado.comprobante().verificarCobro(registrado.empresa(), importe, registrado.cobros());
+			registrado.comprobante().verificarCobro(registrado.empresa(), importe,
+					registrado.cobros(LocalDate.now()), LocalDate.now());
 			acreditaciones.add(new Acreditacion(registrado.comprobante(), importe, fecha));
 		});
 		return acreditaciones;

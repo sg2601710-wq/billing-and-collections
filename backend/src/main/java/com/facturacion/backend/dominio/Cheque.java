@@ -10,6 +10,8 @@ import lombok.Setter;
 @Setter
 public class Cheque extends Pago {
 
+	private static final int DIAS_HASTA_EL_AVISO = 20;
+
 	private String nroCheque;
 	private String cuitEmisor;
 	private Banco bancoOrigen;
@@ -49,9 +51,16 @@ public class Cheque extends Pago {
 				Empresa.normalizarCuit(cuitEmisor), banco, EstadoCheque.PENDIENTE_DE_LIQUIDACION);
 	}
 
+	/** El rechazo restituye la deuda desde el día en que se registra. */
 	@Override
-	public boolean estaVigente() {
-		return estadoCheque != EstadoCheque.RECHAZADO;
+	public boolean estaVigente(LocalDate cierre) {
+		return fechaRechazo == null || fechaRechazo.isAfter(cierre);
+	}
+
+	/** Sigue en poder de la persona usuaria a los 20 días de su fecha de cobro (RN-033). */
+	public boolean estaDemorado(LocalDate hoy) {
+		return estadoCheque == EstadoCheque.PENDIENTE_DE_LIQUIDACION
+				&& !hoy.isBefore(getFechaPago().plusDays(DIAS_HASTA_EL_AVISO));
 	}
 
 	/** También corrige el banco de un depósito (RN-032). */

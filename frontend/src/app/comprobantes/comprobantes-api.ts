@@ -1,5 +1,5 @@
 import { HttpClient, httpResource, HttpResourceRef } from '@angular/common/http';
-import { inject, Service } from '@angular/core';
+import { inject, Service, Signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { TipoComprobante } from '../honorarios/honorarios-api';
 
@@ -63,8 +63,29 @@ export interface Comprobante {
   /** Falta si todavía no suma deuda, igual que el estado. */
   saldo: string | null;
   estado: EstadoComprobante | null;
+  /** Falta si todavía no suma deuda. */
+  vencimiento: string | null;
+  /** Falta si no está vencido. */
+  diasVencido: number | null;
+  /** La del pago que lo canceló. */
+  fechaDePago: string | null;
   /** Lo que se le aplicó de cada pago. */
   pagos: { medio: string; fecha: string; importe: string }[];
+}
+
+/** Lo que debe una empresa al cierre de un día. El anticipo no se descuenta del saldo. */
+export interface Deuda {
+  empresaId: number;
+  empresa: string;
+  cuit: string | null;
+  saldo: string;
+  vencido: string;
+  anticipo: string;
+  comprobantes: Comprobante[];
+}
+
+export function sePuedeCobrar({ estado, faltantes }: Comprobante): boolean {
+  return (estado === 'PENDIENTE' || estado === 'VENCIDO') && faltantes.length === 0;
 }
 
 /** Por ejemplo, «Factura 6261». */
@@ -95,6 +116,25 @@ export class ComprobantesApi {
   /** Se llama al crear el componente, que es dueño del listado. */
   comprobantes(): HttpResourceRef<Comprobante[] | undefined> {
     return httpResource<Comprobante[]>(() => '/api/comprobantes');
+  }
+
+  /** Se llama al crear el componente, que es dueño de la cuenta. */
+  cantidadDeIncompletos(): HttpResourceRef<number | undefined> {
+    return httpResource<number>(() => '/api/comprobantes/incompletos');
+  }
+
+  /** Se llama al crear el componente. Sin empresa o sin fecha no consulta. */
+  deuda(empresaId: Signal<string>, cierre: Signal<string>): HttpResourceRef<Deuda | undefined> {
+    return httpResource<Deuda>(() =>
+      empresaId() && cierre()
+        ? { url: `/api/empresas/${empresaId()}/deuda`, params: { cierre: cierre() } }
+        : undefined,
+    );
+  }
+
+  /** Las empresas con deuda vencida hoy, solo con los comprobantes vencidos. */
+  vencidas(): HttpResourceRef<Deuda[] | undefined> {
+    return httpResource<Deuda[]>(() => '/api/deudas-vencidas');
   }
 
   /** Completa o corrige el comprobante o, si no tiene id, lo genera con el tipo indicado. */

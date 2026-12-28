@@ -64,7 +64,7 @@ class CobroController {
 
 	record ChequeResponse(Long id, String empresa, String nroCheque, String banco, String cuitEmisor, String monto,
 			LocalDate fechaDeCobro, EstadoCheque estado, String bancoDestino, String destinatario, String motivoEntrega,
-			LocalDate fechaRechazo, List<AplicacionResponse> aplicaciones) {
+			LocalDate fechaRechazo, boolean demorado, List<AplicacionResponse> aplicaciones) {
 
 		static ChequeResponse de(Long id, Cheque cheque) {
 			return new ChequeResponse(id, cheque.getEmpresa().getNombre(), cheque.getNroCheque(),
@@ -72,6 +72,7 @@ class CobroController {
 					cheque.getFechaPago(), cheque.getEstadoCheque(),
 					cheque.getBancoDestino() == null ? null : cheque.getBancoDestino().getNombre(),
 					cheque.getDestinatario(), cheque.getMotivoEntrega(), cheque.getFechaRechazo(),
+					cheque.estaDemorado(LocalDate.now()),
 					cheque.getAcreditaciones().stream()
 							.map(acreditacion -> new AplicacionResponse(acreditacion.getComprobante().identificacion(),
 									HonorariosResponse.texto(acreditacion.getMontoAplicado())))

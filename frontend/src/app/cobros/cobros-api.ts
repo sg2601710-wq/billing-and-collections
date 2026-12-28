@@ -42,6 +42,8 @@ export interface Cheque {
   destinatario: string | null;
   motivoEntrega: string | null;
   fechaRechazo: string | null;
+  /** Sigue pendiente a los 20 días de su fecha de cobro. */
+  demorado: boolean;
   /** El comprobante, por ejemplo, es «la factura 6261». */
   aplicaciones: { comprobante: string; importe: string }[];
 }

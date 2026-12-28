@@ -113,7 +113,7 @@ class ComprobanteTest {
 	void elPagoParcialDejaPendienteElResto() { // RN-016, RN-017 y RN-063
 		completar(recibo, "1", MARZO_31, null, "100000", ABRIL_2);
 		List<Acreditacion> cobros = List.of(cobro(recibo, "60000"));
-		assertEquals(new BigDecimal("40000.00"), recibo.saldo(cobros));
+		assertEquals(new BigDecimal("40000.00"), recibo.saldo(cobros, ABRIL_5));
 		assertEquals(Optional.of(EstadoComprobante.PENDIENTE), recibo.estado(cobros, ABRIL_5));
 	}
 
@@ -121,7 +121,7 @@ class ComprobanteTest {
 	void quedaPagadoAlCubrirElTotal() { // RN-018 y RN-019
 		completar(recibo, "1", MARZO_31, null, "100000", ABRIL_2);
 		List<Acreditacion> cobros = List.of(cobro(recibo, "60000"), cobro(recibo, "40000"));
-		assertEquals(0, recibo.saldo(cobros).signum());
+		assertEquals(0, recibo.saldo(cobros, ABRIL_5).signum());
 		assertEquals(Optional.of(EstadoComprobante.PAGADO), recibo.estado(cobros, LocalDate.of(2027, 1, 1)));
 	}
 
@@ -130,7 +130,7 @@ class ComprobanteTest {
 		completar(recibo, "1", MARZO_31, null, "100000", ABRIL_2);
 		recibo.getRetenciones().add(new Retencion(null, new BigDecimal("3000"), ABRIL_2));
 		recibo.setDiferenciaAceptada(new BigDecimal("5"));
-		assertEquals(0, recibo.saldo(List.of(cobro(recibo, "96995"))).signum());
+		assertEquals(0, recibo.saldo(List.of(cobro(recibo, "96995")), ABRIL_5).signum());
 	}
 
 	@Test
@@ -146,12 +146,12 @@ class ComprobanteTest {
 	void noSeCobraMasQueElSaldoNiUnIncompleto() { // RF-007 y RN-016
 		completar(recibo, "1", MARZO_31, null, null, ABRIL_2);
 		assertThrows(ReglaDeNegocioException.class,
-				() -> recibo.verificarCobro(empresa, new BigDecimal("1"), List.of()));
+				() -> recibo.verificarCobro(empresa, new BigDecimal("1"), List.of(), ABRIL_5));
 		completar(recibo, "1", MARZO_31, null, "100000", ABRIL_2);
 		List<Acreditacion> cobros = List.of(cobro(recibo, "60000"));
-		recibo.verificarCobro(empresa, new BigDecimal("40000"), cobros);
+		recibo.verificarCobro(empresa, new BigDecimal("40000"), cobros, ABRIL_5);
 		assertThrows(ReglaDeNegocioException.class,
-				() -> recibo.verificarCobro(empresa, new BigDecimal("40000.01"), cobros));
+				() -> recibo.verificarCobro(empresa, new BigDecimal("40000.01"), cobros, ABRIL_5));
 	}
 
 	@Test
@@ -160,12 +160,35 @@ class ComprobanteTest {
 		List<Acreditacion> cobros = List.of(cobro(recibo, "60000"));
 		completar(recibo, "1", MARZO_31, null, "100000", ABRIL_5);
 		recibo.verificarCorreccion(cobros);
-		assertEquals(new BigDecimal("40000.00"), recibo.saldo(cobros));
+		assertEquals(new BigDecimal("40000.00"), recibo.saldo(cobros, ABRIL_5));
 		completar(recibo, "1", MARZO_31, null, "59999.99", ABRIL_5);
 		assertThrows(ReglaDeNegocioException.class, () -> recibo.verificarCorreccion(cobros));
 		recibo.modificar(empresa, "1", MARZO_31, " ", null, new BigDecimal("100000"), ABRIL_5);
 		recibo.verificarCorreccion(List.of());
 		assertThrows(ReglaDeNegocioException.class, () -> recibo.verificarCorreccion(cobros));
+	}
+
+	@Test
+	void laDeudaEmpiezaElDiaEnQueSeCompleta() { // RF-007
+		completar(factura, "1", MARZO_31, "100000", null, ABRIL_2);
+		assertEquals(Optional.empty(), factura.estado(List.of(), MARZO_31));
+		assertEquals(Optional.of(EstadoComprobante.PENDIENTE), factura.estado(List.of(), ABRIL_2));
+	}
+
+	@Test
+	void unCobroAnteriorAdelantaLaDeuda() { // RF-008
+		completar(recibo, "1", MARZO_31, null, "100000", ABRIL_2);
+		List<Acreditacion> cobros = List.of(cobro(recibo, "40000"));
+		assertEquals(Optional.of(EstadoComprobante.PENDIENTE), recibo.estado(cobros, MARZO_31));
+		assertEquals(new BigDecimal("60000.00"), recibo.saldo(cobros, MARZO_31));
+	}
+
+	@Test
+	void laRetencionCuentaDesdeSuFecha() { // RN-139
+		completar(recibo, "1", MARZO_31, null, "100000", MARZO_31);
+		recibo.getRetenciones().add(new Retencion(null, new BigDecimal("3000"), ABRIL_2));
+		assertEquals(new BigDecimal("100000.00"), recibo.saldo(List.of(), MARZO_31));
+		assertEquals(new BigDecimal("97000.00"), recibo.saldo(List.of(), ABRIL_2));
 	}
 
 	private static Acreditacion cobro(Comprobante comprobante, String importe) {

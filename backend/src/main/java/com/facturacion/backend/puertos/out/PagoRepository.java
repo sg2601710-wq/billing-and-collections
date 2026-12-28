@@ -26,5 +26,14 @@ public interface PagoRepository {
 	/** Pagos con alguna acreditación al comprobante, por id y ordenados por fecha de pago. */
 	Map<Long, Pago> listarPorComprobante(Long comprobanteId);
 
+	/** Los de la empresa y los de otras que se aplicaron a sus comprobantes, por id y ordenados por fecha de pago. */
+	Map<Long, Pago> listarPorDeudora(Long empresaId);
+
+	/** Transferencias con ese número, sin distinguir mayúsculas ni el banco. */
+	Map<Long, Pago> listarPorNumeroDeOperacion(String nro);
+
+	/** Por id, ordenados por fecha de cobro. */
+	Map<Long, Pago> listarCheques();
+
 	void eliminar(Long id);
 }

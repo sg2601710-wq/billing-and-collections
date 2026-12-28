@@ -6,4 +6,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 interface ServicioSpringData extends JpaRepository<ServicioEntity, Long> {
 
 	List<ServicioEntity> findByEmpresaIdOrderByNombre(Long empresaId);
+
+	List<ServicioEntity> findAllByOrderByNombre();
 }
