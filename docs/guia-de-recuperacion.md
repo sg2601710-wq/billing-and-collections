@@ -1,0 +1,48 @@
+# Sistema de Facturación · Guía de recuperación
+
+Para el responsable técnico. Explica cómo volver a tener los datos si se rompe la computadora, se daña la base o falla una actualización (RNF-13 y RNF-15).
+
+## Dónde está cada cosa
+
+| Qué | Dónde |
+|---|---|
+| Base en uso | `%LOCALAPPDATA%\SistemaFacturacion\facturacion.db` |
+| Copias diarias | `%OneDrive%\SistemaFacturacion\copias\facturacion-AAAA-MM-DD.db` |
+| Copia previa a una actualización | `%LOCALAPPDATA%\SistemaFacturacion\facturacion-antes-de-actualizar-….db` |
+| Errores técnicos | `%LOCALAPPDATA%\SistemaFacturacion\registro\facturacion.log` |
+
+Las rutas se pueden pegar tal cual en la barra del Explorador de archivos.
+
+La copia se hace la primera vez que el sistema está encendido cada día. **Contiene lo cargado hasta ese momento**: lo que se registró después, ese mismo día, hay que volver a cargarlo. Se conservan las 30 más recientes y la última de cada uno de los últimos 12 meses.
+
+## Recuperar los datos
+
+1. Cerrá el sistema.
+2. Cambiá el nombre de la carpeta `%LOCALAPPDATA%\SistemaFacturacion`, por ejemplo a `SistemaFacturacion-anterior`. No la borres: puede servir para rescatar lo último que se cargó. No copies solo `facturacion.db` encima de la anterior, porque un archivo `facturacion.db-journal` viejo dañaría la base recuperada.
+3. Creá de nuevo la carpeta `%LOCALAPPDATA%\SistemaFacturacion`, vacía.
+4. Copiá ahí la copia más reciente y cambiale el nombre a `facturacion.db`. Si la computadora es nueva, primero iniciá sesión en OneDrive, o bajá el archivo desde onedrive.com.
+5. Abrí el sistema.
+6. Revisá que estén los últimos comprobantes y cobros, y volvé a cargar los que falten.
+
+Si se recupera porque falló una actualización, hay que volver a instalar la versión anterior del sistema y usar la copia `facturacion-antes-de-actualizar-….db` en el paso 4.
+
+## Probar una copia sin tocar los datos en uso
+
+Conviene hacerlo antes de cargar datos reales y cada tanto. Con el sistema cerrado, en PowerShell:
+
+```powershell
+mkdir C:\prueba-copia
+copy "$env:OneDrive\SistemaFacturacion\copias\facturacion-2026-12-28.db" C:\prueba-copia\facturacion.db
+$env:FACTURACION_CARPETA_DATOS = "C:\prueba-copia"
+$env:FACTURACION_CARPETA_COPIAS = "C:\no-copiar"
+java -jar backend-0.0.1-SNAPSHOT.jar
+```
+
+Cambiá la fecha por la de la copia. En <http://127.0.0.1:8081> tienen que verse los datos. El aviso de que no hay copias de seguridad es esperable, porque la segunda variable las desactiva para no mezclarlas con las reales. Al terminar, cerrá esa ventana y borrá `C:\prueba-copia`.
+
+## Si aparece el aviso de copias en la pantalla inicial
+
+- **No se encontró la carpeta de OneDrive:** OneDrive no está instalado o no tiene la sesión iniciada. Después de resolverlo, cerrá y volvé a abrir el sistema. Si la carpeta está en otro lugar, indicala en la variable de entorno `FACTURACION_CARPETA_COPIAS`.
+- **No se pudo hacer la copia de hoy:** el motivo está en `facturacion.log`. Suele ser falta de espacio en el disco.
+
+El sistema deja la copia en la carpeta, pero **no sabe si OneDrive llegó a subirla**. Cada tanto, revisá en onedrive.com que esté la de hoy.

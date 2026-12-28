@@ -29,6 +29,11 @@ export const routes: Routes = [
     loadComponent: () => import('./empresas/empresas').then((m) => m.Empresas),
   },
   {
+    path: 'empresas/:empresaId/comprobantes/:comprobanteId',
+    title: 'Detalle del comprobante · Sistema de Facturación',
+    loadComponent: () => import('./cobros/detalle').then((m) => m.DetalleDeComprobante),
+  },
+  {
     path: 'cheques',
     title: 'Cheques · Sistema de Facturación',
     loadComponent: () => import('./cobros/cheques').then((m) => m.Cheques),

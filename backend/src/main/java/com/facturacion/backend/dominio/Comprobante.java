@@ -25,6 +25,7 @@ public abstract class Comprobante {
 			.thenComparing(comprobante -> new BigInteger(comprobante.getNro()));
 
 	private static final int DIAS_DE_PLAZO = 30;
+	private static final BigDecimal MAYOR_DIFERENCIA_ACEPTABLE = new BigDecimal("5");
 
 	private String nro;
 	private BigDecimal montoTotal;
@@ -153,14 +154,82 @@ public abstract class Comprobante {
 	}
 
 	/**
-	 * Lo que se debe al cierre de ese día: el total menos lo cobrado, lo retenido y la diferencia aceptada (decisión
-	 * 004). Los cobros son los que contaban ese día.
+	 * Lo que se debe al cierre de ese día: el total menos lo cobrado y lo retenido (decisión 004). Los cobros son los que
+	 * contaban ese día. La diferencia aceptada solo cubre el último faltante: si se quita un pago, vuelve toda la deuda.
 	 */
 	public BigDecimal saldo(List<Acreditacion> cobros, LocalDate cierre) {
-		BigDecimal retenido = retenciones.stream().filter(retencion -> !retencion.getFecha().isAfter(cierre))
+		BigDecimal faltante = faltante(cobros, cierre);
+		return faltante.compareTo(diferenciaAceptada) <= 0 ? BigDecimal.ZERO : faltante;
+	}
+
+	private BigDecimal faltante(List<Acreditacion> cobros, LocalDate cierre) {
+		return montoTotal.subtract(Acreditacion.sumar(cobros)).subtract(retenido(cierre)).max(BigDecimal.ZERO);
+	}
+
+	public BigDecimal retenido(LocalDate cierre) {
+		return retenciones.stream().filter(retencion -> !retencion.getFecha().isAfter(cierre))
 				.map(Retencion::getImporte).reduce(BigDecimal.ZERO, BigDecimal::add);
-		return montoTotal.subtract(Acreditacion.sumar(cobros)).subtract(retenido).subtract(diferenciaAceptada)
-				.max(BigDecimal.ZERO);
+	}
+
+	/** Lo cobrado por encima del total, por ejemplo después de corregirlo (RF-024). */
+	public BigDecimal excedenteDeCobros(List<Acreditacion> cobros) {
+		return Acreditacion.sumar(cobros).subtract(montoTotal).max(BigDecimal.ZERO);
+	}
+
+	/** La parte de las retenciones que no hizo falta. Cubre sola un aumento posterior del total (RF-023). */
+	public BigDecimal excedenteDeRetenciones(List<Acreditacion> cobros, LocalDate cierre) {
+		BigDecimal sinCobrar = montoTotal.subtract(Acreditacion.sumar(cobros)).max(BigDecimal.ZERO);
+		return retenido(cierre).subtract(sinCobrar).max(BigDecimal.ZERO);
+	}
+
+	/** Un faltante de hasta $5 que quedó después de cobrar (RF-024). */
+	public boolean admiteAceptarDiferencia(List<Acreditacion> cobros, LocalDate hoy) {
+		return (!cobros.isEmpty() || !retenciones.isEmpty()) && saldo(cobros, hoy).signum() > 0
+				&& saldo(cobros, hoy).compareTo(MAYOR_DIFERENCIA_ACEPTABLE) <= 0;
+	}
+
+	public void aceptarDiferencia(List<Acreditacion> cobros, LocalDate hoy) {
+		if (montoTotal == null || !admiteAceptarDiferencia(cobros, hoy)) {
+			throw new ReglaDeNegocioException("Solo se puede aceptar un faltante de hasta $5 después de un cobro.");
+		}
+		diferenciaAceptada = faltante(cobros, hoy);
+	}
+
+	/** El faltante vuelve a quedar pendiente. */
+	public void quitarDiferencia() {
+		diferenciaAceptada = BigDecimal.ZERO;
+	}
+
+	/** Sin confirmar, avisa si parece repetida o si supera el saldo (RF-023). */
+	public void agregarRetencion(Retencion retencion, List<Acreditacion> cobros, LocalDate hoy, boolean confirmada) {
+		agregarRetencion(retenciones.size(), retencion, cobros, hoy, confirmada);
+	}
+
+	/** Conserva la fecha en que se registró. */
+	public void corregirRetencion(int indice, String nroCertificado, BigDecimal importe, List<Acreditacion> cobros,
+			LocalDate hoy, boolean confirmada) {
+		Retencion anterior = retenciones.remove(indice);
+		agregarRetencion(indice, new Retencion(nroCertificado, importe, anterior.getFecha()), cobros, hoy, confirmada);
+	}
+
+	private void agregarRetencion(int indice, Retencion retencion, List<Acreditacion> cobros, LocalDate hoy,
+			boolean confirmada) {
+		if (!estaCompleto()) {
+			throw new ReglaDeNegocioException("Antes de registrar una retención, completá los datos del comprobante.");
+		}
+		Pago.verificarImporte(retencion.getImporte());
+		String nro = retencion.getNroCertificado();
+		retencion.setNroCertificado(nro == null || nro.isBlank() ? null : nro.strip());
+		if (!confirmada) {
+			if (retenciones.stream().anyMatch(retencion::pareceRepetida)) {
+				throw new ReglaDeNegocioException("Ya hay una retención igual en este comprobante. ¿Es otra distinta?", true);
+			}
+			if (retencion.getImporte().compareTo(saldo(cobros, hoy)) > 0) {
+				throw new ReglaDeNegocioException(
+						"La retención supera lo que falta pagar. Lo que sobra queda registrado en este comprobante.", true);
+			}
+		}
+		retenciones.add(indice, retencion);
 	}
 
 	/**
@@ -193,17 +262,10 @@ public abstract class Comprobante {
 		}
 	}
 
-	/** Comprueba que una corrección siga siendo compatible con lo ya cobrado. */
+	/** Comprueba que una corrección siga siendo compatible con lo ya cobrado o retenido. */
 	public void verificarCorreccion(List<Acreditacion> cobros) {
-		if (cobros.isEmpty()) {
-			return;
-		}
-		if (descripcion == null) {
+		if (descripcion == null && (!cobros.isEmpty() || !retenciones.isEmpty())) {
 			throw new ReglaDeNegocioException("Tiene pagos, así que no puede quedar sin descripción.");
-		}
-		// shortcut: se bloquea el excedente, hasta poder decidir qué hacer con él (RF-024, etapa 4).
-		if (montoTotal.compareTo(Acreditacion.sumar(cobros)) < 0) {
-			throw new ReglaDeNegocioException("El total no puede ser menor que lo ya cobrado.");
 		}
 	}
 

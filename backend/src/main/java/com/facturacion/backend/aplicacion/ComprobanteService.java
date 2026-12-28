@@ -1,10 +1,12 @@
 package com.facturacion.backend.aplicacion;
 
+import com.facturacion.backend.dominio.Acreditacion;
 import com.facturacion.backend.dominio.Comprobante;
 import com.facturacion.backend.dominio.Empresa;
 import com.facturacion.backend.dominio.EstadoComprobante;
 import com.facturacion.backend.dominio.Pago;
 import com.facturacion.backend.dominio.ReglaDeNegocioException;
+import com.facturacion.backend.dominio.Retencion;
 import com.facturacion.backend.dominio.Servicio;
 import com.facturacion.backend.dominio.TipoComprobante;
 import com.facturacion.backend.puertos.in.GestionarComprobantes;
@@ -21,7 +23,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -121,19 +123,13 @@ class ComprobanteService implements GestionarComprobantes {
 				vencido = vencido.add(pendiente);
 			}
 		}
-		BigDecimal anticipo = pagos.stream().filter(pago -> esDe(pago, empresa)).map(pago -> pago.disponible(cierre))
+		BigDecimal anticipo = pagos.stream().filter(pago -> empresa.esLaMismaQue(pago.getEmpresa())).map(pago -> pago.disponible(cierre))
 				.reduce(BigDecimal.ZERO, BigDecimal::add);
 		return new Deuda(empresaId, empresa, saldo, vencido, anticipo, conDeuda);
 	}
 
 	private static EstadoComprobante estado(Registrado registrado, LocalDate cierre) {
 		return registrado.comprobante().estado(registrado.cobros(cierre), cierre).orElse(null);
-	}
-
-	/** El dominio no tiene ids: el nombre y el CUIT identifican a cada empresa (RF-001). */
-	private static boolean esDe(Pago pago, Empresa empresa) {
-		return pago.getEmpresa().getNombre().equals(empresa.getNombre())
-				&& Objects.equals(pago.getEmpresa().getCuit(), empresa.getCuit());
 	}
 
 	@Override
@@ -164,8 +160,9 @@ class ComprobanteService implements GestionarComprobantes {
 
 	/** Según la identificación del comprobante, porque el dominio no tiene ids. Los que no tienen número no se cobran. */
 	private static Map<String, List<Aplicado>> porComprobante(Map<Long, Pago> pagos) {
-		return pagos.values().stream()
-				.flatMap(pago -> pago.getAcreditaciones().stream().map(acreditacion -> new Aplicado(pago, acreditacion)))
+		return pagos.entrySet().stream()
+				.flatMap(pago -> pago.getValue().getAcreditaciones().stream()
+						.map(acreditacion -> new Aplicado(pago.getKey(), pago.getValue(), acreditacion)))
 				.collect(Collectors.groupingBy(aplicado -> aplicado.acreditacion().getComprobante().identificacion()));
 	}
 
@@ -191,6 +188,87 @@ class ComprobanteService implements GestionarComprobantes {
 			throw new ReglaDeNegocioException("No se puede eliminar porque tiene pagos registrados.");
 		}
 		comprobantes.eliminar(id);
+	}
+
+	@Override
+	public void registrarRetencion(Long empresaId, Long id, DatosDeRetencion datos) {
+		LocalDate hoy = LocalDate.now();
+		cambiar(empresaId, id, registrado -> registrado.comprobante().agregarRetencion(
+				new Retencion(datos.nroCertificado(), datos.importe(), hoy), registrado.cobros(hoy), hoy, datos.confirmada()));
+	}
+
+	@Override
+	public void corregirRetencion(Long empresaId, Long id, int indice, BigDecimal original, DatosDeRetencion datos) {
+		LocalDate hoy = LocalDate.now();
+		cambiar(empresaId, id, registrado -> {
+			retencion(registrado.comprobante(), indice, original);
+			registrado.comprobante().corregirRetencion(indice, datos.nroCertificado(), datos.importe(),
+					registrado.cobros(hoy), hoy, datos.confirmada());
+		});
+	}
+
+	@Override
+	public void eliminarRetencion(Long empresaId, Long id, int indice, BigDecimal original) {
+		cambiar(empresaId, id, registrado -> registrado.comprobante().getRetenciones()
+				.remove(retencion(registrado.comprobante(), indice, original)));
+	}
+
+	@Override
+	public void trasladarRetencion(Long empresaId, Long id, int indice, BigDecimal original, TipoComprobante tipo,
+			String nro, BigDecimal importe, boolean confirmada) {
+		LocalDate hoy = LocalDate.now();
+		Map.Entry<Long, Comprobante> destino = comprobantes.listarPorNumero(nro.strip().replaceFirst("^0+", "")).entrySet()
+				.stream().filter(otro -> otro.getValue().tipo() == tipo).findFirst()
+				.orElseThrow(() -> new NoEncontradoException("No existe un comprobante con ese número. Revisalo."));
+		if (destino.getKey().equals(id)) {
+			throw new ReglaDeNegocioException("La retención ya está en ese comprobante. Elegí otro.");
+		}
+		cambiar(empresaId, id, registrado -> {
+			Retencion retencion = retencion(registrado.comprobante(), indice, original);
+			List<Acreditacion> cobros = porComprobante(pagos.listarPorComprobante(destino.getKey()))
+					.getOrDefault(destino.getValue().identificacion(), List.of()).stream()
+					.filter(aplicado -> aplicado.pago().estaVigente(hoy)).map(Aplicado::acreditacion).toList();
+			destino.getValue().agregarRetencion(new Retencion(retencion.getNroCertificado(), importe, retencion.getFecha()),
+					cobros, hoy, confirmada);
+			BigDecimal resto = original.subtract(importe);
+			if (resto.signum() < 0) {
+				throw new ReglaDeNegocioException("No se puede pasar más que el importe de la retención.");
+			}
+			if (resto.signum() == 0) {
+				registrado.comprobante().getRetenciones().remove(indice);
+			} else {
+				retencion.setImporte(resto);
+			}
+		});
+		comprobantes.actualizar(destino.getKey(), destino.getValue());
+	}
+
+	private static Retencion retencion(Comprobante comprobante, int indice, BigDecimal original) {
+		List<Retencion> retenciones = comprobante.getRetenciones();
+		if (indice < 0 || indice >= retenciones.size()
+				|| retenciones.get(indice).getImporte().compareTo(original) != 0) {
+			throw new NoEncontradoException("La retención cambió o fue eliminada. Actualizá la pantalla.");
+		}
+		return retenciones.get(indice);
+	}
+
+	@Override
+	public void aceptarDiferencia(Long empresaId, Long id) {
+		LocalDate hoy = LocalDate.now();
+		cambiar(empresaId, id, registrado -> registrado.comprobante().aceptarDiferencia(registrado.cobros(hoy), hoy));
+	}
+
+	@Override
+	public void quitarDiferencia(Long empresaId, Long id) {
+		cambiar(empresaId, id, registrado -> registrado.comprobante().quitarDiferencia());
+	}
+
+	private void cambiar(Long empresaId, Long id, Consumer<Registrado> cambio) {
+		Registrado registrado = listar(empresaId).stream().filter(otro -> otro.id().equals(id)).findFirst()
+				.orElseThrow(() -> new NoEncontradoException(
+						"El comprobante no existe o fue eliminado. Actualizá el listado."));
+		cambio.accept(registrado);
+		comprobantes.actualizar(id, registrado.comprobante());
 	}
 
 	private Comprobante buscar(Long servicioId, Long id) {

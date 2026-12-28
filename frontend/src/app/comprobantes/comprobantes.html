@@ -96,7 +96,22 @@
               class="border-b border-outline-variant align-top transition-colors duration-[120ms] last:border-b-0 hover:bg-surface-low"
             >
               <th scope="row" class="px-4 py-2 font-normal whitespace-nowrap">
-                <span class="block font-semibold">{{ titulo(comprobante) }}</span>
+                <a
+                  [routerLink]="[
+                    '/empresas',
+                    comprobante.empresaId,
+                    'comprobantes',
+                    comprobante.id,
+                  ]"
+                  class="block font-semibold text-primary underline"
+                  >{{ titulo(comprobante) }}</a
+                >
+                @if (comprobante.excedente) {
+                  <span
+                    class="mt-1 block w-fit rounded-sm bg-warning-container px-2 text-on-warning-container"
+                    >Cobrado de más: {{ importe(comprobante.excedente) }}</span
+                  >
+                }
                 @if (comprobante.periodo) {
                   <span class="block first-letter:uppercase">{{ mes(comprobante.periodo) }}</span>
                 }
@@ -236,6 +251,9 @@
   >
     @if (comprobante.sumaDeuda) {
       Deja de sumar deuda.
+    }
+    @if (comprobante.pagos.length) {
+      Se borran también sus retenciones.
     }
     @if (comprobante.periodo) {
       Si ese mes se sigue facturando, vuelve a aparecer en «Generar comprobantes».

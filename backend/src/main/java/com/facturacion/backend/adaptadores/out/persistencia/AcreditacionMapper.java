@@ -9,10 +9,11 @@ final class AcreditacionMapper {
 	}
 
 	static AcreditacionEmbeddable aEntidad(Acreditacion acreditacion, ComprobanteEntity comprobante) {
-		return new AcreditacionEmbeddable(comprobante, acreditacion.getMontoAplicado(), acreditacion.getFecha());
+		return new AcreditacionEmbeddable(comprobante, acreditacion.getMontoAplicado(), acreditacion.getFecha(),
+				acreditacion.isEsAnticipo());
 	}
 
 	static Acreditacion aDominio(AcreditacionEmbeddable fila, Comprobante comprobante) {
-		return new Acreditacion(comprobante, fila.montoAplicado(), fila.fecha());
+		return new Acreditacion(comprobante, fila.montoAplicado(), fila.fecha(), fila.esAnticipo());
 	}
 }

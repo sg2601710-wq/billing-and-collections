@@ -2,6 +2,7 @@ package com.facturacion.backend.dominio;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -61,5 +62,10 @@ public class Empresa {
 	public boolean seRepiteCon(Empresa otra) {
 		return nombre.equalsIgnoreCase(otra.nombre)
 				&& (cuit == null || otra.cuit == null || cuit.equals(otra.cuit));
+	}
+
+	/** El dominio no tiene ids: el nombre y el CUIT identifican a cada empresa (RF-001). */
+	public boolean esLaMismaQue(Empresa otra) {
+		return nombre.equals(otra.nombre) && Objects.equals(cuit, otra.cuit);
 	}
 }

@@ -1,0 +1,40 @@
+# Sistema de Facturación · Prueba en Windows
+
+Comprueba en la PC de uso lo que solo se probó en Linux (decisión [008](arquitectura/decisiones/008-versiones-y-configuracion-de-sqlite.md)). El instalador con Java incluido llega en la etapa 9, así que para esta prueba hay que instalar Java.
+
+## 1. Armar el archivo
+
+En la computadora de desarrollo, desde la carpeta del proyecto:
+
+```bash
+(cd frontend && npx ng build)
+(cd backend && ./mvnw clean package -Pinstalable)
+```
+
+Corre todas las pruebas y, si pasan, deja `backend/target/backend-0.0.1-SNAPSHOT.jar` con la aplicación Angular incluida. Hay que copiarlo a una carpeta de la PC de uso, por ejemplo `C:\prueba`.
+
+## 2. Preparar la PC
+
+- [ ] Anotar la versión: tecla Windows + R, escribir `winver` y aceptar. Se necesita Windows 10 u 11 de 64 bits.
+- [ ] Comprobar que OneDrive tenga la sesión iniciada y esté sincronizando.
+- [ ] Instalar Java 25 de 64 bits, por ejemplo Eclipse Temurin.
+
+## 3. Probar
+
+En PowerShell, dentro de `C:\prueba`:
+
+- [ ] **Preparar la migración.** Este comando crea la base con la estructura anterior y después **termina con un error, que es lo esperado**:
+
+  ```powershell
+  java -jar backend-0.0.1-SNAPSHOT.jar "--spring.flyway.target=1"
+  ```
+
+- [ ] **Arranque y migración.** Ejecutar `java -jar backend-0.0.1-SNAPSHOT.jar` y abrir <http://127.0.0.1:8081>. En `%LOCALAPPDATA%\SistemaFacturacion` tiene que aparecer un archivo `facturacion-antes-de-actualizar-….db`.
+- [ ] **Guardado.** Cargar una empresa con tildes y eñes, un servicio, un comprobante y un cobro. Cerrar la ventana de PowerShell, volver a ejecutar el sistema y comprobar que sigue todo.
+- [ ] **Recarga.** En la pantalla Empresas, apretar F5: tiene que volver a la misma pantalla.
+- [ ] **Copia.** En `%OneDrive%\SistemaFacturacion\copias` tiene que estar la copia de hoy, y también en onedrive.com. En Inicio no tiene que aparecer el aviso de copias.
+- [ ] **Recuperación.** Seguir «Probar una copia sin tocar los datos en uso» de la [guía de recuperación](guia-de-recuperacion.md). La copia de hoy se hizo al arrancar: para que incluya los datos cargados, borrarla y volver a abrir el sistema antes de probar.
+
+Si algo falla, el detalle está en `%LOCALAPPDATA%\SistemaFacturacion\registro\facturacion.log`.
+
+Al terminar, borrar la carpeta `%LOCALAPPDATA%\SistemaFacturacion` y las copias de prueba, para empezar sin datos de prueba. **No hacerlo si ya se cargaron datos reales.**

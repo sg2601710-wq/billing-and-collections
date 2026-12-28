@@ -23,8 +23,17 @@ import {
 } from '@angular/forms/signals';
 import { BancosApi } from '../bancos/bancos-api';
 import { Comprobante, titulo } from '../comprobantes/comprobantes-api';
-import { aCentavos, deCentavos, fechaCorta, hoy, importe, leerNumero, numero } from '../formato';
-import { mensajeDeError } from '../mensaje-de-error';
+import {
+  aCentavos,
+  deCentavos,
+  esImporteValido,
+  fechaCorta,
+  hoy,
+  importe,
+  leerNumero,
+  numero,
+} from '../formato';
+import { esConfirmable, mensajeDeError } from '../mensaje-de-error';
 import { CobrosApi, Medio } from './cobros-api';
 
 /** Registra un cobro y lo reparte entre los comprobantes de la empresa. Se abre al crearse. */
@@ -53,6 +62,11 @@ export class CobroDialogo {
   protected readonly hoy = hoy();
   protected readonly bancos = inject(BancosApi).bancos;
   protected readonly error = signal('');
+  /** Lo que hay que confirmar. Se descarta al cambiar los datos. */
+  protected readonly advertencia = linkedSignal({
+    source: () => this.datos(),
+    computation: () => '',
+  });
   /** Los que se pueden cobrar, en el mismo orden que el reparto. Null hasta que cargan. */
   protected readonly cobrables = signal<Comprobante[] | null>(null);
   protected readonly proponiendo = signal(false);
@@ -71,7 +85,8 @@ export class CobroDialogo {
     tipoCuenta: '',
     nroCheque: '',
     cuitEmisor: this.cuit() ?? '',
-    reparto: [] as { id: number; importe: string }[],
+    descartar: false,
+    reparto: [] as { id: number; importe: string; retencion: string; certificado: string }[],
   }));
 
   protected readonly formulario = form(
@@ -99,7 +114,10 @@ export class CobroDialogo {
           required(cheque.bancoOrigenId, { message: 'Elegí el banco del cheque.' });
         },
       );
-      applyEach(campos.reparto, (parte) => this.esImporte(parte.importe));
+      applyEach(campos.reparto, (parte) => {
+        this.esImporte(parte.importe);
+        this.esImporte(parte.retencion);
+      });
     },
     {
       submission: {
@@ -169,12 +187,16 @@ export class CobroDialogo {
       if (turno !== this.turno) {
         return;
       }
+      // La propuesta cambia los importes, pero conserva las retenciones que ya se escribieron.
+      const retenciones = new Map(this.datos().reparto.map((parte) => [parte.id, parte]));
       this.cobrables.set(propuestas.map(({ comprobante }) => comprobante));
       this.datos.update((datos) => ({
         ...datos,
         reparto: propuestas.map(({ comprobante, importe }) => ({
           id: comprobante.id!,
           importe: aCentavos(importe) > 0 ? numero(importe, 2) : '',
+          retencion: retenciones.get(comprobante.id!)?.retencion ?? '',
+          certificado: retenciones.get(comprobante.id!)?.certificado ?? '',
         })),
       }));
     } catch (error) {
@@ -206,20 +228,19 @@ export class CobroDialogo {
   }
 
   private esImporte(campo: SchemaPath<string>): void {
-    validate(campo, ({ value }) => {
-      const leido = leerNumero(value());
-      return value().trim() && (leido === null || !/^\d+(\.\d{1,2})?$/.test(leido))
-        ? {
+    validate(campo, ({ value }) =>
+      !value().trim() || esImporteValido(value())
+        ? undefined
+        : {
             kind: 'numero',
             message: 'Ingresá un importe con hasta dos decimales, por ejemplo 1.500,50.',
-          }
-        : undefined;
-    });
+          },
+    );
   }
 
   private async guardar(): Promise<undefined> {
     this.error.set('');
-    const { medio, fecha, reparto, monto, bancoOrigenId, ...datos } = this.datos();
+    const { medio, fecha, reparto, monto, descartar, bancoOrigenId, ...datos } = this.datos();
     const { nroOperacion, bancoDestinoId, tipoCuenta, nroCheque, cuitEmisor } = datos;
     const recibido = leerNumero(monto)!;
     const sinAplicar = this.sinAplicar()!;
@@ -228,7 +249,23 @@ export class CobroDialogo {
         .map(({ id, importe }) => [id, leerNumero(importe) ?? '0'] as const)
         .filter(([, importe]) => aCentavos(importe) > 0),
     );
-    const cobro = { fecha, monto: recibido, aplicaciones };
+    const retenciones = Object.fromEntries(
+      reparto
+        .filter(({ retencion }) => aCentavos(leerNumero(retencion) ?? '0') > 0)
+        .map(({ id, retencion, certificado }) => [
+          id,
+          {
+            importe: leerNumero(retencion)!,
+            nroCertificado: certificado,
+            confirmada: !!this.advertencia(),
+          },
+        ]),
+    );
+    const cobro = {
+      fecha,
+      monto: recibido,
+      reparto: { aplicaciones, retenciones, descartar: descartar && sinAplicar > 0 },
+    };
     const porMedio = {
       efectivo: cobro,
       transferencia: { ...cobro, nroOperacion, bancoOrigenId, bancoDestinoId, tipoCuenta },
@@ -242,13 +279,17 @@ export class CobroDialogo {
     try {
       await this.api.registrar(this.empresaId(), medio, porMedio[medio]);
       const anticipo =
-        sinAplicar > 0 ? ` Quedan ${this.enPesos(sinAplicar)} como anticipo de la empresa.` : '';
+        sinAplicar <= 0
+          ? ''
+          : descartar
+            ? ` Se descartaron ${this.enPesos(sinAplicar)}.`
+            : ` Quedan ${this.enPesos(sinAplicar)} como anticipo de la empresa.`;
       this.guardado.emit(
         `Se registró ${nombres[medio]} de «${this.empresa()}» por ${importe(recibido)}.${anticipo}`,
       );
       this.dialogo().nativeElement.close();
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      (esConfirmable(error) ? this.advertencia : this.error).set(mensajeDeError(error));
     }
   }
 }

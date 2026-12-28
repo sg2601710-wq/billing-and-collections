@@ -15,6 +15,10 @@
   </div>
 }
 
+@if (respaldo.hasValue() && respaldo.value().problema) {
+  <p role="alert" class="mensaje-error mt-4">{{ respaldo.value().problema }}</p>
+}
+
 <section class="mt-6" aria-labelledby="titulo-acciones">
   <h2 id="titulo-acciones" class="text-xl font-semibold">¿Qué querés hacer?</h2>
   <ul class="mt-3 grid grid-cols-2 gap-4">
@@ -97,20 +101,43 @@
               @for (comprobante of deuda.comprobantes; track comprobante.id) {
                 <li class="flex items-center justify-between gap-4">
                   <span>
-                    <span class="block font-semibold">{{ titulo(comprobante) }}</span>
+                    <a
+                      [routerLink]="[
+                        '/empresas',
+                        comprobante.empresaId,
+                        'comprobantes',
+                        comprobante.id,
+                      ]"
+                      class="block font-semibold text-primary underline"
+                      >{{ titulo(comprobante) }}</a
+                    >
                     Emisión: {{ fechaCorta(comprobante.fechaEmision) }}. Saldo:
                     {{ importe(comprobante.saldo!) }}. Venció el
                     {{ fechaCorta(comprobante.vencimiento!) }}.
                   </span>
                   @if (sePuedeCobrar(comprobante)) {
-                    <button
-                      type="button"
-                      class="boton shrink-0"
-                      [attr.aria-label]="'Cobrar: ' + titulo(comprobante) + ', ' + deuda.empresa"
-                      (click)="cobrar(comprobante)"
-                    >
-                      Cobrar
-                    </button>
+                    <span class="flex shrink-0 gap-2">
+                      @if (tieneAnticipo(deuda)) {
+                        <button
+                          type="button"
+                          class="boton"
+                          [attr.aria-label]="
+                            'Aplicar anticipo: ' + titulo(comprobante) + ', ' + deuda.empresa
+                          "
+                          (click)="aplicarAnticipo(comprobante)"
+                        >
+                          Aplicar anticipo
+                        </button>
+                      }
+                      <button
+                        type="button"
+                        class="boton shrink-0"
+                        [attr.aria-label]="'Cobrar: ' + titulo(comprobante) + ', ' + deuda.empresa"
+                        (click)="cobrar(comprobante)"
+                      >
+                        Cobrar
+                      </button>
+                    </span>
                   }
                 </li>
               }
@@ -158,5 +185,13 @@
     [elegido]="comprobante.id"
     (guardado)="cobrado($event)"
     (cerrado)="aCobrar.set(null)"
+  />
+}
+
+@if (conAnticipo(); as comprobante) {
+  <app-anticipos-dialogo
+    [comprobante]="comprobante"
+    (guardado)="cobrado($event)"
+    (cerrado)="conAnticipo.set(null)"
   />
 }

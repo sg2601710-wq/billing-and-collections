@@ -20,7 +20,7 @@ El sistema lo usa una sola persona, de forma local, en una única PC con Windows
 
 ### RNF-02 · Funcionamiento sin internet
 
-Todas las operaciones funcionan sin conexión, salvo el envío de correos y la subida de las copias a Google Drive.
+Todas las operaciones funcionan sin conexión, salvo el envío de correos y la subida de las copias a OneDrive.
 
 ### RNF-03 · Sencillez de uso
 
@@ -109,7 +109,7 @@ Las reglas que calculan dinero, saldos y fechas tienen pruebas automáticas. Una
 ### RNF-15 · Copias de seguridad
 
 - Ante la rotura del disco se pierde como máximo un día de trabajo.
-- Las copias se guardan en una carpeta sincronizada con Google Drive.
+- Las copias se guardan en una carpeta sincronizada con OneDrive.
 
 El resto de la definición está en [Pendientes](#pendientes).
 

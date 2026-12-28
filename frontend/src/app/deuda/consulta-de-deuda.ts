@@ -1,5 +1,8 @@
 import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { CobroDialogo } from '../cobros/cobro-dialogo';
+import { CobrosApi, Excedente } from '../cobros/cobros-api';
+import { ImporteDialogo, PedidoDeImporte } from '../cobros/importe-dialogo';
 import {
   Comprobante,
   ComprobantesApi,
@@ -7,13 +10,13 @@ import {
   titulo,
 } from '../comprobantes/comprobantes-api';
 import { EmpresasApi } from '../empresas/empresas-api';
-import { aCentavos, fecha, fechaCorta, hoy, importe } from '../formato';
+import { aCentavos, deCentavos, fecha, fechaCorta, hoy, importe } from '../formato';
 import { mensajeDeError } from '../mensaje-de-error';
 
 /** Lo que debe una empresa, hoy o al cierre de un día anterior (RF-015). */
 @Component({
   selector: 'app-consulta-de-deuda',
-  imports: [CobroDialogo],
+  imports: [CobroDialogo, ImporteDialogo, RouterLink],
   templateUrl: './consulta-de-deuda.html',
 })
 export class ConsultaDeDeuda {
@@ -29,6 +32,10 @@ export class ConsultaDeDeuda {
   protected readonly errorDeCarga = computed(() =>
     mensajeDeError(this.empresas.error() ?? this.deuda.error()),
   );
+
+  private readonly cobros = inject(CobrosApi);
+  protected readonly excedentes = this.cobros.excedentes(this.empresaId);
+  protected readonly pedido = signal<PedidoDeImporte | null>(null);
 
   protected readonly conPagados = signal(false);
   protected readonly visibles = computed(() =>
@@ -57,6 +64,20 @@ export class ConsultaDeDeuda {
     this.cierre.set(this.hoy);
   }
 
+  protected descartar({ pagoId, medio, disponible, descartado }: Excedente): void {
+    this.aviso.set('');
+    const maximo = deCentavos(aCentavos(disponible) + aCentavos(descartado));
+    this.pedido.set({
+      titulo: `Descartar de ${medio}`,
+      boton: 'Guardar',
+      etiqueta: 'Importe descartado',
+      inicial: this.esCero(descartado) ? maximo : descartado,
+      ayuda: `Hasta ${importe(maximo)}. Con 0 vuelve a quedar todo como anticipo. El pago conserva lo recibido.`,
+      guardar: (datos) => this.cobros.descartar(pagoId, datos.importe),
+      aviso: 'Se guardó lo descartado.',
+    });
+  }
+
   protected cobrar(comprobante: Comprobante): void {
     this.aviso.set('');
     this.aCobrar.set(comprobante);
@@ -65,6 +86,7 @@ export class ConsultaDeDeuda {
   protected cobrado(aviso: string): void {
     this.aviso.set(aviso);
     this.deuda.reload();
+    this.excedentes.reload();
   }
 
   protected reintentar(): void {

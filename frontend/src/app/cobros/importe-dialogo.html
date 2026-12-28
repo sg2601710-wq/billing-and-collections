@@ -1,0 +1,88 @@
+<dialog #dialogo class="dialogo" aria-labelledby="titulo-importe" (close)="cerrado.emit()">
+  <h1 id="titulo-importe" class="text-xl font-semibold wrap-anywhere">{{ pedido().titulo }}</h1>
+
+  <form [formRoot]="formulario" class="mt-4 grid gap-4">
+    @if (pedido().conDestino) {
+      @let errorNro = mensaje(formulario.nro);
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label for="destino-tipo" class="font-semibold">Pasar a</label>
+          <select id="destino-tipo" class="campo mt-1" [formField]="formulario.tipo">
+            <option value="FACTURA">Factura</option>
+            <option value="RECIBO">Recibo</option>
+          </select>
+        </div>
+        <div>
+          <label for="destino-nro" class="font-semibold">Número</label>
+          <input
+            id="destino-nro"
+            class="campo mt-1 font-mono tabular-nums"
+            inputmode="numeric"
+            autocomplete="off"
+            [formField]="formulario.nro"
+            [attr.aria-invalid]="!!errorNro"
+            [attr.aria-describedby]="errorNro ? 'error-destino' : null"
+          />
+          @if (errorNro) {
+            <p id="error-destino" role="alert" class="mt-1 text-error">{{ errorNro }}</p>
+          }
+        </div>
+      </div>
+    }
+    @let errorImporte = mensaje(formulario.importe);
+    <div>
+      <label for="importe" class="font-semibold">{{ pedido().etiqueta }}</label>
+      <input
+        id="importe"
+        class="campo mt-1 font-mono tabular-nums"
+        inputmode="decimal"
+        autocomplete="off"
+        autofocus
+        [formField]="formulario.importe"
+        [attr.aria-invalid]="!!errorImporte"
+        [attr.aria-describedby]="
+          (pedido().ayuda ? 'ayuda-importe ' : '') + (errorImporte ? 'error-importe' : '')
+        "
+      />
+      @if (pedido().ayuda) {
+        <p id="ayuda-importe" class="mt-1 text-on-surface-variant">{{ pedido().ayuda }}</p>
+      }
+      @if (errorImporte) {
+        <p id="error-importe" role="alert" class="mt-1 text-error">{{ errorImporte }}</p>
+      }
+    </div>
+    @if (conCertificado()) {
+      <div>
+        <label for="certificado" class="font-semibold">Número de certificado (opcional)</label>
+        <input
+          id="certificado"
+          class="campo mt-1"
+          autocomplete="off"
+          [formField]="formulario.nroCertificado"
+        />
+      </div>
+    }
+
+    @if (advertencia()) {
+      <p role="alert" class="rounded-sm bg-warning-container px-4 py-3 text-on-warning-container">
+        {{ advertencia() }}
+      </p>
+    }
+    @if (error()) {
+      <p role="alert" class="mensaje-error">{{ error() }}</p>
+    }
+
+    <div class="flex justify-end gap-3">
+      <button type="button" class="boton" (click)="dialogo.close()">Cancelar</button>
+      <button type="submit" class="boton boton-primario" [disabled]="formulario().submitting()">
+        {{
+          formulario().submitting()
+            ? 'Guardando…'
+            : advertencia()
+              ? 'Guardar igual'
+              : pedido().boton
+        }}
+      </button>
+    </div>
+  </form>
+</dialog>

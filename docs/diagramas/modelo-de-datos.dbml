@@ -228,6 +228,7 @@ Table acreditacion {
   comprobante_id integer [not null, ref: > comprobante.id]
   monto_aplicado text [not null]
   fecha text [not null]
+  es_anticipo integer [not null, default: 0, note: 'Se aplicó después de registrar el pago (RF-018 y RN-153)']
 
   indexes {
     comprobante_id

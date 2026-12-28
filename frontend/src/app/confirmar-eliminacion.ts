@@ -21,7 +21,7 @@ import { mensajeDeError } from './mensaje-de-error';
       (close)="cerrada.emit()"
     >
       <h1 id="titulo-eliminar" class="text-xl font-semibold wrap-anywhere">
-        ¿Eliminar «{{ nombre() }}»?
+        ¿{{ verbo() }} «{{ nombre() }}»?
       </h1>
       <p id="detalle-eliminar" class="mt-2"><ng-content /></p>
       @if (error()) {
@@ -46,6 +46,7 @@ export class ConfirmarEliminacion {
 
   readonly nombre = input.required<string>();
   readonly boton = input.required<string>();
+  readonly verbo = input('Eliminar');
   readonly eliminar = input.required<() => Promise<void>>();
   readonly eliminada = output<void>();
   readonly cerrada = output<void>();

@@ -1,25 +1,38 @@
 package com.facturacion.backend.puertos.in;
 
 import com.facturacion.backend.dominio.Cheque;
+import com.facturacion.backend.dominio.Empresa;
+import com.facturacion.backend.dominio.Pago;
 import com.facturacion.backend.dominio.TipoCuenta;
+import com.facturacion.backend.puertos.in.GestionarComprobantes.DatosDeRetencion;
 import com.facturacion.backend.puertos.in.GestionarComprobantes.Registrado;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
-/** En las aplicaciones va cuánto se aplica a cada comprobante, según su id. Lo que sobra queda como anticipo. */
+/** Registra los pagos y decide a qué comprobantes se aplican. */
 public interface RegistrarCobros {
 
-	record DatosDeEfectivo(LocalDate fecha, BigDecimal monto, Map<Long, BigDecimal> aplicaciones) {
+	/**
+	 * Los comprobantes se indican por su id.
+	 *
+	 * @param retenciones las que se registran junto al cobro (RF-023)
+	 * @param descartar si lo que sobra se descarta. Si no, queda como anticipo (RF-024)
+	 */
+	record Reparto(Map<Long, BigDecimal> aplicaciones, Map<Long, DatosDeRetencion> retenciones, boolean descartar) {
 	}
 
-	record DatosDeTransferencia(LocalDate fecha, BigDecimal monto, Map<Long, BigDecimal> aplicaciones,
+	record DatosDeEfectivo(LocalDate fecha, BigDecimal monto, Reparto reparto) {
+	}
+
+	record DatosDeTransferencia(LocalDate fecha, BigDecimal monto, Reparto reparto,
 			String nroOperacion, Long bancoOrigenId, Long bancoDestinoId, TipoCuenta tipoCuenta) {
 	}
 
 	/** La fecha es la de cobro del cheque. */
-	record DatosDeCheque(LocalDate fecha, BigDecimal monto, Map<Long, BigDecimal> aplicaciones, String nroCheque,
+	record DatosDeCheque(LocalDate fecha, BigDecimal monto, Reparto reparto, String nroCheque,
 			String cuitEmisor, Long bancoOrigenId) {
 	}
 
@@ -62,4 +75,60 @@ public interface RegistrarCobros {
 	Cheque proponerSinRechazo(Long id);
 
 	void quitarRechazo(Long id);
+
+	/**
+	 * De dónde sale un anticipo: una transferencia o un cheque, o el saldo en efectivo de una empresa, que junta varios
+	 * cobros.
+	 *
+	 * @param pagoId falta si es el saldo en efectivo
+	 */
+	record Origen(Long pagoId, Long empresaId) {
+	}
+
+	/** @param pago falta si es el saldo en efectivo */
+	record Anticipo(Origen origen, Empresa empresa, Pago pago, BigDecimal disponible) {
+	}
+
+	/** Los que se pueden usar en el comprobante: los de su empresa y los de otras con el mismo CUIT (RF-018). */
+	List<Anticipo> listarAnticipos(Long empresaId, Long comprobanteId);
+
+	record Uso(Origen origen, BigDecimal importe) {
+	}
+
+	/**
+	 * Aplica los anticipos, salvo que juntos superen la deuda. En ese caso no aplica nada y devuelve los importes
+	 * reducidos desde el último, para volver a confirmar (RF-018).
+	 */
+	Optional<List<BigDecimal>> aplicarAnticipos(Long empresaId, Long comprobanteId, List<Uso> usos);
+
+	/** Un cobro que formaba el saldo en efectivo, con lo que sumó y lo que se usó de él. */
+	record Aporte(LocalDate fecha, BigDecimal recibido, BigDecimal aporte, BigDecimal aplicado) {
+	}
+
+	/**
+	 * Lo que un pago cubre de un comprobante.
+	 *
+	 * @param pago falta si es el saldo en efectivo
+	 * @param fecha la que se muestra
+	 * @param desde desde cuándo reduce la deuda
+	 * @param aportes solo si es el saldo en efectivo
+	 */
+	record Aplicacion(Origen origen, Empresa empresa, Pago pago, LocalDate fecha, LocalDate desde, BigDecimal importe,
+			boolean esAnticipo, List<Aporte> aportes) {
+	}
+
+	record Detalle(Registrado registrado, List<Aplicacion> aplicaciones) {
+	}
+
+	Detalle detallar(Long empresaId, Long comprobanteId);
+
+	/** Cambia el importe desde la fecha original, sin afectar otras aplicaciones. Con cero la deshace (RF-018). */
+	void corregirAplicacion(Long empresaId, Long comprobanteId, Origen origen, LocalDate desde, boolean esAnticipo,
+			BigDecimal importe);
+
+	/** Los pagos de la empresa con algo disponible o descartado, por id y ordenados por fecha. */
+	Map<Long, Pago> listarConExcedente(Long empresaId);
+
+	/** Reemplaza lo descartado del pago. Con cero vuelve a quedar como anticipo. */
+	void descartar(Long pagoId, BigDecimal importe);
 }

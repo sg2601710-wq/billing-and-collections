@@ -21,6 +21,11 @@ export function leerNumero(texto: string): string | null {
     : null;
 }
 
+/** Un importe de dinero escrito a mano, con hasta dos decimales. */
+export function esImporteValido(texto: string): boolean {
+  return /^\d+(\.\d{1,2})?$/.test(leerNumero(texto) ?? '');
+}
+
 /** «150.5» → 15050. Permite sumar sin perder decimales. Espera hasta dos decimales. */
 export function aCentavos(valor: string): number {
   return Math.round(Number(valor) * 100);

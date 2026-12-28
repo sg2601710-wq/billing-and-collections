@@ -121,7 +121,22 @@
               class="border-b border-outline-variant align-top transition-colors duration-[120ms] last:border-b-0 hover:bg-surface-low"
             >
               <th scope="row" class="px-4 py-2 font-normal">
-                <span class="block font-semibold">{{ titulo(comprobante) }}</span>
+                <a
+                  [routerLink]="[
+                    '/empresas',
+                    comprobante.empresaId,
+                    'comprobantes',
+                    comprobante.id,
+                  ]"
+                  class="block font-semibold text-primary underline"
+                  >{{ titulo(comprobante) }}</a
+                >
+                @if (comprobante.excedente) {
+                  <span
+                    class="mt-1 block w-fit rounded-sm bg-warning-container px-2 text-on-warning-container"
+                    >Cobrado de más: {{ importe(comprobante.excedente) }}</span
+                  >
+                }
                 <span class="block">Emisión: {{ fechaCorta(comprobante.fechaEmision) }}</span>
                 @if (comprobante.pagos.length) {
                   <details class="mt-1">
@@ -195,6 +210,50 @@
       }}
     </p>
   }
+}
+
+@if (empresaId() && esHoy() && excedentes.hasValue() && excedentes.value().length) {
+  <section class="mt-8" aria-labelledby="titulo-excedentes">
+    <h2 id="titulo-excedentes" class="text-xl font-semibold">Anticipos y sobrantes</h2>
+    <p class="text-on-surface-variant">
+      Para usar un anticipo, abrí el comprobante que querés cubrir.
+    </p>
+    <ul class="mt-3 grid gap-3">
+      @for (excedente of excedentes.value(); track excedente.pagoId) {
+        <li
+          class="flex items-start justify-between gap-4 rounded-sm border border-outline-variant bg-surface-lowest px-4 py-3"
+        >
+          <p>
+            <span class="font-semibold">{{ excedente.medio }}</span> del
+            {{ fechaCorta(excedente.fecha) }}, por
+            {{ importe(excedente.recibido) }}
+            <span class="block">
+              Disponible: {{ importe(excedente.disponible)
+              }}{{
+                esCero(excedente.descartado) ? '' : '. Descartado: ' + importe(excedente.descartado)
+              }}
+            </span>
+          </p>
+          <button
+            type="button"
+            class="boton shrink-0"
+            [attr.aria-label]="'Descartar un importe de ' + excedente.medio"
+            (click)="descartar(excedente)"
+          >
+            {{ esCero(excedente.descartado) ? 'Descartar' : 'Corregir lo descartado' }}
+          </button>
+        </li>
+      }
+    </ul>
+  </section>
+}
+
+@if (pedido(); as pedido) {
+  <app-importe-dialogo
+    [pedido]="pedido"
+    (guardado)="cobrado($event)"
+    (cerrado)="this.pedido.set(null)"
+  />
 }
 
 @if (aCobrar(); as comprobante) {

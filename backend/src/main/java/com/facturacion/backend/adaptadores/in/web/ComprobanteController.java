@@ -25,6 +25,10 @@ class ComprobanteController {
 	private static final String DEL_SERVICIO = "/api/empresas/{empresaId}/servicios/{servicioId}/comprobantes";
 	private static final String UNO = DEL_SERVICIO + "/{id}";
 
+	/** No hace falta el servicio, porque estos cambios no dependen de él. */
+	private static final String DE_LA_EMPRESA = "/api/empresas/{empresaId}/comprobantes/{id}";
+	private static final String RETENCION = DE_LA_EMPRESA + "/retenciones/{indice}";
+
 	private final GestionarComprobantes comprobantes;
 
 	@GetMapping("/api/comprobantes")
@@ -84,5 +88,49 @@ class ComprobanteController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void eliminar(@PathVariable Long empresaId, @PathVariable Long servicioId, @PathVariable Long id) {
 		comprobantes.eliminar(empresaId, servicioId, id);
+	}
+
+	@PostMapping(DE_LA_EMPRESA + "/retenciones")
+	@ResponseStatus(HttpStatus.CREATED)
+	void registrarRetencion(@PathVariable Long empresaId, @PathVariable Long id,
+			@RequestBody GestionarComprobantes.DatosDeRetencion datos) {
+		comprobantes.registrarRetencion(empresaId, id, datos);
+	}
+
+	@PutMapping(RETENCION)
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void corregirRetencion(@PathVariable Long empresaId, @PathVariable Long id, @PathVariable int indice,
+			@RequestParam BigDecimal original, @RequestBody GestionarComprobantes.DatosDeRetencion datos) {
+		comprobantes.corregirRetencion(empresaId, id, indice, original, datos);
+	}
+
+	@DeleteMapping(RETENCION)
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void eliminarRetencion(@PathVariable Long empresaId, @PathVariable Long id, @PathVariable int indice,
+			@RequestParam BigDecimal original) {
+		comprobantes.eliminarRetencion(empresaId, id, indice, original);
+	}
+
+	record TrasladoRequest(TipoComprobante tipo, String nro, BigDecimal importe, boolean confirmada) {
+	}
+
+	@PostMapping(RETENCION + "/traslado")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void trasladarRetencion(@PathVariable Long empresaId, @PathVariable Long id, @PathVariable int indice,
+			@RequestParam BigDecimal original, @RequestBody TrasladoRequest traslado) {
+		comprobantes.trasladarRetencion(empresaId, id, indice, original, traslado.tipo(), traslado.nro(),
+				traslado.importe(), traslado.confirmada());
+	}
+
+	@PutMapping(DE_LA_EMPRESA + "/diferencia-aceptada")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void aceptarDiferencia(@PathVariable Long empresaId, @PathVariable Long id) {
+		comprobantes.aceptarDiferencia(empresaId, id);
+	}
+
+	@DeleteMapping(DE_LA_EMPRESA + "/diferencia-aceptada")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void quitarDiferencia(@PathVariable Long empresaId, @PathVariable Long id) {
+		comprobantes.quitarDiferencia(empresaId, id);
 	}
 }

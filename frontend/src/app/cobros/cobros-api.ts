@@ -1,16 +1,30 @@
 import { HttpClient, httpResource, HttpResourceRef } from '@angular/common/http';
-import { inject, Service } from '@angular/core';
+import { inject, Service, Signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { Comprobante } from '../comprobantes/comprobantes-api';
 
 export type Medio = 'efectivo' | 'transferencia' | 'cheque';
 
+export interface DatosDeRetencion {
+  nroCertificado: string;
+  importe: string;
+  /** Registrarla aunque parezca repetida o supere el saldo. */
+  confirmada: boolean;
+}
+
+/** Los comprobantes se indican por su id. */
+export interface Reparto {
+  aplicaciones: Record<number, string>;
+  retenciones: Record<number, DatosDeRetencion>;
+  /** Descartar lo que sobra, en lugar de dejarlo como anticipo. */
+  descartar: boolean;
+}
+
 /** Los importes son texto para no perder decimales. */
 export interface DatosDeCobro {
   fecha: string;
   monto: string;
-  /** Cuánto se aplica a cada comprobante, según su id. */
-  aplicaciones: Record<number, string>;
+  reparto: Reparto;
 }
 
 export interface DatosDeTransferencia extends DatosDeCobro {
@@ -48,10 +62,77 @@ export interface Cheque {
   aplicaciones: { comprobante: string; importe: string }[];
 }
 
+/** Una transferencia, un cheque o, sin pago, el saldo en efectivo de una empresa. */
+export interface Origen {
+  pagoId: number | null;
+  empresaId: number;
+}
+
+export interface Anticipo {
+  origen: Origen;
+  empresa: string;
+  medio: string;
+  /** Falta en el saldo en efectivo, que junta varios cobros. */
+  fecha: string | null;
+  disponible: string;
+}
+
+/** Lo que un pago cubre de un comprobante. */
+export interface Aplicacion {
+  origen: Origen;
+  empresa: string;
+  medio: string;
+  fechaDelPago: string | null;
+  recibido: string | null;
+  fecha: string;
+  /** Desde cuándo reduce la deuda. */
+  desde: string;
+  importe: string;
+  esAnticipo: boolean;
+  vigente: boolean;
+  /** Los cobros que formaban el saldo en efectivo. */
+  aportes: { fecha: string; recibido: string; aporte: string; aplicado: string }[];
+}
+
+export interface Retencion {
+  nroCertificado: string | null;
+  importe: string;
+  fecha: string;
+}
+
+export interface Detalle {
+  comprobante: Comprobante;
+  cobrado: string;
+  retenido: string;
+  excedenteDeRetenciones: string | null;
+  diferenciaAceptada: string;
+  admiteAceptarDiferencia: boolean;
+  aplicaciones: Aplicacion[];
+  retenciones: Retencion[];
+}
+
+/** Pago con algo sin aplicar o descartado. */
+export interface Excedente {
+  pagoId: number;
+  medio: string;
+  fecha: string;
+  recibido: string;
+  disponible: string;
+  descartado: string;
+}
+
 /** Comprobante que se puede cobrar, con lo que se propone aplicarle. */
 export interface Propuesta {
   comprobante: Comprobante;
   importe: string;
+}
+
+function urlDe(empresaId: number | string, id: number | string): string {
+  return `/api/empresas/${empresaId}/comprobantes/${id}`;
+}
+
+function url({ empresaId, id }: Comprobante): string {
+  return urlDe(empresaId, id!);
 }
 
 @Service()
@@ -110,5 +191,96 @@ export class CobrosApi {
 
   async quitarRechazo(id: number): Promise<void> {
     await firstValueFrom(this.http.delete(`/api/cheques/${id}/rechazo`));
+  }
+
+  /** Se llama al crear el componente. */
+  detalle(empresaId: Signal<string>, id: Signal<string>): HttpResourceRef<Detalle | undefined> {
+    return httpResource<Detalle>(() => urlDe(empresaId(), id()));
+  }
+
+  /** Se llama al crear el componente. Sin empresa no consulta. */
+  excedentes(empresaId: Signal<string>): HttpResourceRef<Excedente[] | undefined> {
+    return httpResource<Excedente[]>(() =>
+      empresaId() ? `/api/empresas/${empresaId()}/excedentes` : undefined,
+    );
+  }
+
+  /** Reemplaza lo descartado del pago. Con cero vuelve a quedar como anticipo. */
+  async descartar(pagoId: number, importe: string): Promise<void> {
+    await firstValueFrom(
+      this.http.put(`/api/pagos/${pagoId}/descarte`, null, { params: { importe } }),
+    );
+  }
+
+  anticipos(comprobante: Comprobante): Promise<Anticipo[]> {
+    return firstValueFrom(this.http.get<Anticipo[]>(`${url(comprobante)}/anticipos`));
+  }
+
+  /** Si juntos superan la deuda no aplica nada y devuelve los importes reducidos. */
+  async aplicarAnticipos(
+    comprobante: Comprobante,
+    usos: { origen: Origen; importe: string }[],
+  ): Promise<string[] | null> {
+    const { reducidos } = await firstValueFrom(
+      this.http.post<{ reducidos: string[] | null }>(`${url(comprobante)}/anticipos`, usos),
+    );
+    return reducidos;
+  }
+
+  /** Con importe cero la deshace. */
+  async corregirAplicacion(
+    comprobante: Comprobante,
+    { origen, desde, esAnticipo }: Aplicacion,
+    importe: string,
+  ): Promise<void> {
+    await firstValueFrom(
+      this.http.put(`${url(comprobante)}/aplicaciones`, { origen, desde, esAnticipo, importe }),
+    );
+  }
+
+  async registrarRetencion(comprobante: Comprobante, datos: DatosDeRetencion): Promise<void> {
+    await firstValueFrom(this.http.post(`${url(comprobante)}/retenciones`, datos));
+  }
+
+  /** El índice es su lugar en la lista. */
+  async corregirRetencion(
+    comprobante: Comprobante,
+    indice: number,
+    { importe: original }: Retencion,
+    datos: DatosDeRetencion,
+  ): Promise<void> {
+    await firstValueFrom(
+      this.http.put(`${url(comprobante)}/retenciones/${indice}`, datos, { params: { original } }),
+    );
+  }
+
+  async eliminarRetencion(
+    comprobante: Comprobante,
+    indice: number,
+    { importe: original }: Retencion,
+  ): Promise<void> {
+    await firstValueFrom(
+      this.http.delete(`${url(comprobante)}/retenciones/${indice}`, { params: { original } }),
+    );
+  }
+
+  /** Pasa toda la retención o una parte a otro comprobante. */
+  async trasladarRetencion(
+    comprobante: Comprobante,
+    indice: number,
+    { importe: original }: Retencion,
+    destino: { tipo: string; nro: string; importe: string; confirmada: boolean },
+  ): Promise<void> {
+    await firstValueFrom(
+      this.http.post(`${url(comprobante)}/retenciones/${indice}/traslado`, destino, {
+        params: { original },
+      }),
+    );
+  }
+
+  /** Da por pagado el faltante, o lo vuelve a dejar pendiente. */
+  async aceptarDiferencia(comprobante: Comprobante, aceptar: boolean): Promise<void> {
+    const direccion = `${url(comprobante)}/diferencia-aceptada`;
+    await firstValueFrom(aceptar ? this.http.put(direccion, null) : this.http.delete(direccion));
   }
 }

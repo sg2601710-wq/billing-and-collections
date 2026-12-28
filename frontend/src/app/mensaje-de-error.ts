@@ -7,3 +7,8 @@ export function mensajeDeError(error: unknown): string {
     detalle ?? 'No se pudo conectar con el sistema. Comprobá que esté abierto y volvé a intentar.'
   );
 }
+
+/** El backend avisa de algo raro, pero la operación se puede confirmar igual. */
+export function esConfirmable(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status === 409;
+}

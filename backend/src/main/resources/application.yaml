@@ -11,6 +11,18 @@ spring:
 facturacion:
   # Se puede cambiar con la variable de entorno FACTURACION_CARPETA_DATOS
   carpeta-datos: ${LOCALAPPDATA:${user.home}}/SistemaFacturacion
+  # Windows define OneDrive con la carpeta de la cuenta. Se puede cambiar con FACTURACION_CARPETA_COPIAS
+  carpeta-copias: ${OneDrive:}
+
+logging:
+  file:
+    # Detalle técnico de los errores (RNF-12)
+    name: ${facturacion.carpeta-datos}/registro/facturacion.log
+  logback:
+    rollingpolicy:
+      max-history: 30
+      total-size-cap: 100MB
+
 server:
   # Solo acepta conexiones desde la misma PC (RNF-10)
   address: 127.0.0.1

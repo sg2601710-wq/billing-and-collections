@@ -1,5 +1,7 @@
+import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AnticiposDialogo } from '../cobros/anticipos-dialogo';
 import { CobroDialogo } from '../cobros/cobro-dialogo';
 import { CobrosApi } from '../cobros/cobros-api';
 import {
@@ -15,7 +17,7 @@ import { mensajeDeError } from '../mensaje-de-error';
 /** Lo que hay que atender y las cuatro acciones principales (RF-025 y RNF-03). */
 @Component({
   selector: 'app-inicio',
-  imports: [CobroDialogo, RouterLink],
+  imports: [AnticiposDialogo, CobroDialogo, RouterLink],
   templateUrl: './inicio.html',
 })
 export class Inicio {
@@ -25,7 +27,14 @@ export class Inicio {
   protected readonly incompletos = this.api.cantidadDeIncompletos();
   protected readonly vencidas = this.api.vencidas();
   protected readonly cheques = inject(CobrosApi).cheques();
-  private readonly consultas = [this.pendientes, this.incompletos, this.vencidas, this.cheques];
+  protected readonly respaldo = httpResource<{ problema: string | null }>(() => '/api/respaldo');
+  private readonly consultas = [
+    this.pendientes,
+    this.incompletos,
+    this.vencidas,
+    this.cheques,
+    this.respaldo,
+  ];
 
   protected readonly errorDeCarga = computed(() => {
     const fallida = this.consultas.find((consulta) => consulta.error());
@@ -49,6 +58,7 @@ export class Inicio {
   protected readonly sePuedeCobrar = sePuedeCobrar;
   protected readonly aviso = signal('');
   protected readonly aCobrar = signal<Comprobante | null>(null);
+  protected readonly conAnticipo = signal<Comprobante | null>(null);
 
   protected tieneAnticipo({ anticipo }: Deuda): boolean {
     return aCentavos(anticipo) > 0;
@@ -58,6 +68,11 @@ export class Inicio {
   protected dias({ comprobantes }: Deuda): string {
     const dias = Math.max(...comprobantes.map(({ diasVencido }) => diasVencido ?? 0));
     return dias === 1 ? '1 día' : `${dias} días`;
+  }
+
+  protected aplicarAnticipo(comprobante: Comprobante): void {
+    this.aviso.set('');
+    this.conAnticipo.set(comprobante);
   }
 
   protected cobrar(comprobante: Comprobante): void {

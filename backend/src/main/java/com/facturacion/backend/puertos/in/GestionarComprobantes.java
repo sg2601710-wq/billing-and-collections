@@ -4,6 +4,7 @@ import com.facturacion.backend.dominio.Acreditacion;
 import com.facturacion.backend.dominio.Comprobante;
 import com.facturacion.backend.dominio.Empresa;
 import com.facturacion.backend.dominio.Pago;
+import com.facturacion.backend.dominio.Retencion;
 import com.facturacion.backend.dominio.TipoComprobante;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -22,9 +23,10 @@ public interface GestionarComprobantes {
 			return aplicados(cierre).map(Aplicado::acreditacion).toList();
 		}
 
-		/** La del pago que completó el saldo (RN-141). Vacía si no tenía pagos. */
+		/** La del pago o la retención que completó el saldo (RN-141). Vacía si no tenía pagos. */
 		public Optional<LocalDate> fechaDelUltimoPago(LocalDate cierre) {
-			return aplicados(cierre).map(aplicado -> aplicado.pago().getFechaPago()).max(Comparator.naturalOrder());
+			return Stream.concat(aplicados(cierre).map(Aplicado::fecha), comprobante.getRetenciones().stream()
+					.map(Retencion::getFecha).filter(fecha -> !fecha.isAfter(cierre))).max(Comparator.naturalOrder());
 		}
 
 		private Stream<Aplicado> aplicados(LocalDate cierre) {
@@ -34,7 +36,16 @@ public interface GestionarComprobantes {
 	}
 
 	/** Un pago y la parte que se aplicó al comprobante. */
-	record Aplicado(Pago pago, Acreditacion acreditacion) {
+	record Aplicado(Long pagoId, Pago pago, Acreditacion acreditacion) {
+
+		/** La que se muestra: la del pago o, en un anticipo, la del día en que se aplicó (RN-153). */
+		public LocalDate fecha() {
+			return acreditacion.isEsAnticipo() ? acreditacion.getFecha() : pago.getFechaPago();
+		}
+	}
+
+	/** El número de certificado puede faltar. Sin confirmar, avisa si parece repetida o si supera el saldo. */
+	record DatosDeRetencion(String nroCertificado, BigDecimal importe, boolean confirmada) {
 	}
 
 	/** Lo que debía la empresa al cierre de un día. El anticipo no se descuenta del saldo (RN-151). */
@@ -66,4 +77,20 @@ public interface GestionarComprobantes {
 	Registrado modificar(Long empresaId, Long servicioId, Long id, Datos datos);
 
 	void eliminar(Long empresaId, Long servicioId, Long id);
+
+	void registrarRetencion(Long empresaId, Long id, DatosDeRetencion datos);
+
+	/** El índice es su lugar en la lista del comprobante. El importe original comprueba que siga siendo esa. */
+	void corregirRetencion(Long empresaId, Long id, int indice, BigDecimal original, DatosDeRetencion datos);
+
+	void eliminarRetencion(Long empresaId, Long id, int indice, BigDecimal original);
+
+	/** Pasa toda la retención o una parte a otro comprobante, que puede ser de otra empresa (RF-023). */
+	void trasladarRetencion(Long empresaId, Long id, int indice, BigDecimal original, TipoComprobante tipo, String nro,
+			BigDecimal importe, boolean confirmada);
+
+	/** Da por pagado un faltante de hasta $5 (RF-024). */
+	void aceptarDiferencia(Long empresaId, Long id);
+
+	void quitarDiferencia(Long empresaId, Long id);
 }

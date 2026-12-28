@@ -155,14 +155,12 @@ class ComprobanteTest {
 	}
 
 	@Test
-	void conPagosConservaLaDescripcionYCubreLoCobrado() { // RF-007 y RN-090
+	void conPagosConservaLaDescripcion() { // RF-007 y RN-090
 		completar(recibo, "1", MARZO_31, null, "120000", ABRIL_2);
 		List<Acreditacion> cobros = List.of(cobro(recibo, "60000"));
 		completar(recibo, "1", MARZO_31, null, "100000", ABRIL_5);
 		recibo.verificarCorreccion(cobros);
 		assertEquals(new BigDecimal("40000.00"), recibo.saldo(cobros, ABRIL_5));
-		completar(recibo, "1", MARZO_31, null, "59999.99", ABRIL_5);
-		assertThrows(ReglaDeNegocioException.class, () -> recibo.verificarCorreccion(cobros));
 		recibo.modificar(empresa, "1", MARZO_31, " ", null, new BigDecimal("100000"), ABRIL_5);
 		recibo.verificarCorreccion(List.of());
 		assertThrows(ReglaDeNegocioException.class, () -> recibo.verificarCorreccion(cobros));
@@ -189,6 +187,68 @@ class ComprobanteTest {
 		recibo.getRetenciones().add(new Retencion(null, new BigDecimal("3000"), ABRIL_2));
 		assertEquals(new BigDecimal("100000.00"), recibo.saldo(List.of(), MARZO_31));
 		assertEquals(new BigDecimal("97000.00"), recibo.saldo(List.of(), ABRIL_2));
+	}
+
+	@Test
+	void laTransferenciaMasLaRetencionPaganLaFactura() { // RN-052: $97.000 + $3.000
+		completar(recibo, "1", MARZO_31, null, "100000", MARZO_31);
+		List<Acreditacion> cobros = List.of(cobro(recibo, "97000"));
+		recibo.agregarRetencion(new Retencion(" ", new BigDecimal("3000"), ABRIL_2), cobros, ABRIL_2, false);
+		assertEquals(Optional.of(EstadoComprobante.PAGADO), recibo.estado(cobros, ABRIL_2));
+		assertNull(recibo.getRetenciones().getFirst().getNroCertificado());
+	}
+
+	@Test
+	void elExcedenteDeLaRetencionCubreUnAumentoDelTotal() { // RF-023: $15.000 sobre $10.000 pendientes
+		completar(recibo, "1", MARZO_31, null, "10000", MARZO_31);
+		Retencion retencion = new Retencion("A1", new BigDecimal("15000"), ABRIL_2);
+		assertTrue(assertThrows(ReglaDeNegocioException.class,
+				() -> recibo.agregarRetencion(retencion, List.of(), ABRIL_2, false)).isConfirmable());
+		recibo.agregarRetencion(retencion, List.of(), ABRIL_2, true);
+		assertEquals(new BigDecimal("5000.00"), recibo.excedenteDeRetenciones(List.of(), ABRIL_2));
+		completar(recibo, "1", MARZO_31, null, "13000", ABRIL_5);
+		assertEquals(0, recibo.saldo(List.of(), ABRIL_5).signum());
+		assertEquals(new BigDecimal("2000.00"), recibo.excedenteDeRetenciones(List.of(), ABRIL_5));
+	}
+
+	@Test
+	void avisaSiLaRetencionPareceRepetida() { // RF-023
+		completar(recibo, "1", MARZO_31, null, "100000", MARZO_31);
+		recibo.agregarRetencion(retencion("A1", "100"), List.of(), ABRIL_2, false);
+		recibo.agregarRetencion(retencion(null, "100"), List.of(), ABRIL_2, false);
+		assertThrows(ReglaDeNegocioException.class,
+				() -> recibo.agregarRetencion(retencion("a1", "200"), List.of(), ABRIL_2, false));
+		assertThrows(ReglaDeNegocioException.class,
+				() -> recibo.agregarRetencion(retencion(null, "100.00"), List.of(), ABRIL_2, false));
+		recibo.agregarRetencion(retencion(null, "101"), List.of(), ABRIL_2, false);
+		recibo.corregirRetencion(0, "A1", new BigDecimal("150"), List.of(), ABRIL_5, false);
+		assertEquals(ABRIL_2, recibo.getRetenciones().getFirst().getFecha());
+	}
+
+	@Test
+	void aceptaUnFaltanteDeHastaCincoPesos() { // RF-024
+		completar(recibo, "1", MARZO_31, null, "100000", MARZO_31);
+		assertThrows(ReglaDeNegocioException.class,
+				() -> recibo.aceptarDiferencia(List.of(cobro(recibo, "99994.99")), ABRIL_5));
+		List<Acreditacion> cobros = List.of(cobro(recibo, "99995"));
+		assertEquals(new BigDecimal("5.00"), recibo.saldo(cobros, ABRIL_5));
+		recibo.aceptarDiferencia(cobros, ABRIL_5);
+		assertEquals(0, recibo.saldo(cobros, ABRIL_5).signum());
+		assertEquals(new BigDecimal("100000.00"), recibo.saldo(List.of(), ABRIL_5));
+		recibo.quitarDiferencia();
+		assertEquals(new BigDecimal("5.00"), recibo.saldo(cobros, ABRIL_5));
+	}
+
+	@Test
+	void bajarElTotalDejaUnExcedente() { // RN-091: $110.000 pagados y total de $100.000
+		completar(recibo, "1", MARZO_31, null, "100000", MARZO_31);
+		List<Acreditacion> cobros = List.of(cobro(recibo, "110000"));
+		assertEquals(new BigDecimal("10000.00"), recibo.excedenteDeCobros(cobros));
+		assertEquals(Optional.of(EstadoComprobante.PAGADO), recibo.estado(cobros, ABRIL_5));
+	}
+
+	private static Retencion retencion(String nro, String importe) {
+		return new Retencion(nro, new BigDecimal(importe), ABRIL_2);
 	}
 
 	private static Acreditacion cobro(Comprobante comprobante, String importe) {

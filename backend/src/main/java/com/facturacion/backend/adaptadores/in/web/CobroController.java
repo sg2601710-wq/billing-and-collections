@@ -1,7 +1,10 @@
 package com.facturacion.backend.adaptadores.in.web;
 
+import com.facturacion.backend.dominio.Acreditacion;
 import com.facturacion.backend.dominio.Cheque;
+import com.facturacion.backend.dominio.Comprobante;
 import com.facturacion.backend.dominio.EstadoCheque;
+import com.facturacion.backend.dominio.Pago;
 import com.facturacion.backend.puertos.in.RegistrarCobros;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -23,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 class CobroController {
 
 	private static final String DE_LA_EMPRESA = "/api/empresas/{empresaId}/cobros";
+	private static final String COMPROBANTE = "/api/empresas/{empresaId}/comprobantes/{comprobanteId}";
 	private static final String CHEQUE = "/api/cheques/{id}";
 
 	private final RegistrarCobros cobros;
@@ -130,5 +134,112 @@ class CobroController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void devolver(@PathVariable Long id, @RequestBody EntregaRequest devolucion) {
 		cobros.devolverCheque(id, devolucion.destinatario());
+	}
+
+	/** @param medio por ejemplo, «Transferencia 9001» o «Saldo en efectivo» */
+	record AnticipoResponse(RegistrarCobros.Origen origen, String empresa, String medio, LocalDate fecha,
+			String disponible) {
+	}
+
+	@GetMapping(COMPROBANTE + "/anticipos")
+	List<AnticipoResponse> listarAnticipos(@PathVariable Long empresaId, @PathVariable Long comprobanteId) {
+		return cobros.listarAnticipos(empresaId, comprobanteId).stream()
+				.map(anticipo -> new AnticipoResponse(anticipo.origen(), anticipo.empresa().getNombre(),
+						medio(anticipo.pago()), anticipo.pago() == null ? null : anticipo.pago().getFechaPago(),
+						HonorariosResponse.texto(anticipo.disponible())))
+				.toList();
+	}
+
+	/** @param reducidos importes para volver a confirmar; faltan si se aplicaron */
+	record AplicadosResponse(List<String> reducidos) {
+	}
+
+	@PostMapping(COMPROBANTE + "/anticipos")
+	AplicadosResponse aplicarAnticipos(@PathVariable Long empresaId, @PathVariable Long comprobanteId,
+			@RequestBody List<RegistrarCobros.Uso> usos) {
+		return new AplicadosResponse(cobros.aplicarAnticipos(empresaId, comprobanteId, usos)
+				.map(importes -> importes.stream().map(HonorariosResponse::texto).toList()).orElse(null));
+	}
+
+	record AporteResponse(LocalDate fecha, String recibido, String aporte, String aplicado) {
+	}
+
+	record AplicadaResponse(RegistrarCobros.Origen origen, String empresa, String medio, LocalDate fechaDelPago,
+			String recibido, LocalDate fecha, LocalDate desde, String importe, boolean esAnticipo, boolean vigente,
+			List<AporteResponse> aportes) {
+	}
+
+	record RetencionResponse(String nroCertificado, String importe, LocalDate fecha) {
+	}
+
+	/** Los importes faltan si el comprobante no suma deuda. */
+	record DetalleResponse(ComprobanteResponse comprobante, String cobrado, String retenido,
+			String excedenteDeRetenciones, String diferenciaAceptada, boolean admiteAceptarDiferencia,
+			List<AplicadaResponse> aplicaciones, List<RetencionResponse> retenciones) {
+	}
+
+	@GetMapping(COMPROBANTE)
+	DetalleResponse detallar(@PathVariable Long empresaId, @PathVariable Long comprobanteId) {
+		LocalDate hoy = LocalDate.now();
+		RegistrarCobros.Detalle detalle = cobros.detallar(empresaId, comprobanteId);
+		Comprobante comprobante = detalle.registrado().comprobante();
+		List<Acreditacion> vigentes = detalle.registrado().cobros(hoy);
+		boolean sumaDeuda = comprobante.estado(vigentes, hoy).isPresent();
+		return new DetalleResponse(ComprobanteResponse.de(detalle.registrado()),
+				HonorariosResponse.texto(vigentes.stream().map(Acreditacion::getMontoAplicado).reduce(BigDecimal.ZERO, BigDecimal::add)),
+				HonorariosResponse.texto(comprobante.retenido(hoy)),
+				sumaDeuda ? HonorariosResponse.texto(comprobante.excedenteDeRetenciones(vigentes, hoy)) : null,
+				HonorariosResponse.texto(comprobante.getDiferenciaAceptada()),
+				sumaDeuda && comprobante.admiteAceptarDiferencia(vigentes, hoy),
+				detalle.aplicaciones().stream().map(CobroController::aplicada).toList(),
+				comprobante.getRetenciones().stream().map(retencion -> new RetencionResponse(retencion.getNroCertificado(),
+						HonorariosResponse.texto(retencion.getImporte()), retencion.getFecha())).toList());
+	}
+
+	private static AplicadaResponse aplicada(RegistrarCobros.Aplicacion aplicacion) {
+		Pago pago = aplicacion.pago();
+		return new AplicadaResponse(aplicacion.origen(), aplicacion.empresa().getNombre(), medio(pago),
+				pago == null ? null : pago.getFechaPago(), pago == null ? null : HonorariosResponse.texto(pago.getMonto()),
+				aplicacion.fecha(), aplicacion.desde(), HonorariosResponse.texto(aplicacion.importe()),
+				aplicacion.esAnticipo(), pago == null || pago.estaVigente(LocalDate.now()),
+				aplicacion.aportes().stream().map(aporte -> new AporteResponse(aporte.fecha(),
+						HonorariosResponse.texto(aporte.recibido()), HonorariosResponse.texto(aporte.aporte()),
+						HonorariosResponse.texto(aporte.aplicado()))).toList());
+	}
+
+	private static String medio(Pago pago) {
+		return pago == null ? "Saldo en efectivo" : ComprobanteResponse.medio(pago, LocalDate.now());
+	}
+
+	record AplicacionRequest(RegistrarCobros.Origen origen, LocalDate desde, boolean esAnticipo, BigDecimal importe) {
+	}
+
+	/** Con importe cero la deshace. */
+	@PutMapping(COMPROBANTE + "/aplicaciones")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void corregirAplicacion(@PathVariable Long empresaId, @PathVariable Long comprobanteId,
+			@RequestBody AplicacionRequest aplicacion) {
+		cobros.corregirAplicacion(empresaId, comprobanteId, aplicacion.origen(), aplicacion.desde(),
+				aplicacion.esAnticipo(), aplicacion.importe());
+	}
+
+	record ExcedenteResponse(Long pagoId, String medio, LocalDate fecha, String recibido, String disponible,
+			String descartado) {
+	}
+
+	@GetMapping("/api/empresas/{empresaId}/excedentes")
+	List<ExcedenteResponse> listarConExcedente(@PathVariable Long empresaId) {
+		return cobros.listarConExcedente(empresaId).entrySet().stream()
+				.map(pago -> new ExcedenteResponse(pago.getKey(), medio(pago.getValue()), pago.getValue().getFechaPago(),
+						HonorariosResponse.texto(pago.getValue().getMonto()),
+						HonorariosResponse.texto(pago.getValue().disponible()),
+						HonorariosResponse.texto(pago.getValue().getMontoDescartado())))
+				.toList();
+	}
+
+	@PutMapping("/api/pagos/{pagoId}/descarte")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void descartar(@PathVariable Long pagoId, @RequestParam BigDecimal importe) {
+		cobros.descartar(pagoId, importe);
 	}
 }

@@ -14,9 +14,11 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 @RestControllerAdvice
 class ManejadorDeErrores extends ResponseEntityExceptionHandler {
 
+	/** Con 409, la persona usuaria puede confirmar la operación. */
 	@ExceptionHandler
 	ProblemDetail reglaDeNegocio(ReglaDeNegocioException error) {
-		return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, error.getMessage());
+		return ProblemDetail.forStatusAndDetail(
+				error.isConfirmable() ? HttpStatus.CONFLICT : HttpStatus.UNPROCESSABLE_CONTENT, error.getMessage());
 	}
 
 	@ExceptionHandler

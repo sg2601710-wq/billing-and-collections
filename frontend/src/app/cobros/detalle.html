@@ -1,0 +1,300 @@
+<a
+  routerLink="/deuda"
+  [queryParams]="{ empresa: empresaId() }"
+  class="font-semibold text-primary underline"
+  >Ver la deuda de la empresa</a
+>
+
+@if (detalle.error()) {
+  <h1 class="mt-2 text-[1.75rem]/[2.125rem] font-bold tracking-tight">Comprobante</h1>
+  <div role="alert" class="mensaje-error mt-4 flex items-center justify-between gap-4">
+    <p>{{ errorDeCarga() }}</p>
+    <button type="button" class="boton shrink-0" (click)="detalle.reload()">
+      Volver a intentar
+    </button>
+  </div>
+} @else if (!detalle.hasValue()) {
+  <h1 class="mt-2 text-[1.75rem]/[2.125rem] font-bold tracking-tight">Comprobante</h1>
+  <p role="status" class="mt-6">Cargando el comprobante…</p>
+} @else {
+  @let actual = detalle.value();
+  @let comprobante = actual.comprobante;
+  <h1 class="mt-2 text-[1.75rem]/[2.125rem] font-bold tracking-tight">{{ titulo(comprobante) }}</h1>
+  <p class="mt-1 wrap-anywhere">
+    {{ comprobante.empresa }}, {{ comprobante.servicio }}. Emisión:
+    {{ fechaCorta(comprobante.fechaEmision) }}.
+  </p>
+
+  <div role="status">
+    @if (aviso()) {
+      <p class="mt-4 rounded-sm bg-success-container px-4 py-3 text-on-success-container">
+        {{ aviso() }}
+      </p>
+    }
+  </div>
+  @if (error()) {
+    <p role="alert" class="mensaje-error mt-4">{{ error() }}</p>
+  }
+
+  @if (!comprobante.estado) {
+    <p class="mt-6">
+      Falta completarlo, así que todavía no suma deuda. Completalo desde
+      <a routerLink="/comprobantes" class="font-semibold text-primary underline">Comprobantes</a>.
+    </p>
+  } @else {
+    @if (comprobante.excedente) {
+      <p
+        role="alert"
+        class="mt-4 rounded-sm bg-warning-container px-4 py-3 text-on-warning-container"
+      >
+        Se cobraron {{ importe(comprobante.excedente) }} de más. Corregí el pago del que quieras
+        sacarlos: quedan como anticipo y, si no los vas a usar, los podés descartar desde la deuda
+        de la empresa.
+      </p>
+    }
+
+    <dl
+      class="mt-6 grid max-w-xl grid-cols-[1fr_auto] gap-x-6 gap-y-2 border border-outline-variant bg-surface-lowest px-4 py-3"
+    >
+      <dt>Total</dt>
+      <dd class="text-right font-mono tabular-nums">{{ importe(comprobante.montoTotal!) }}</dd>
+      <dt>Cobrado</dt>
+      <dd class="text-right font-mono tabular-nums">{{ importe(actual.cobrado) }}</dd>
+      <dt>Retenciones</dt>
+      <dd class="text-right font-mono tabular-nums">{{ importe(actual.retenido) }}</dd>
+      @if (!esCero(actual.excedenteDeRetenciones)) {
+        <dt>Retenciones que sobran</dt>
+        <dd class="text-right font-mono tabular-nums">
+          {{ importe(actual.excedenteDeRetenciones!) }}
+        </dd>
+      }
+      @if (!esCero(actual.diferenciaAceptada)) {
+        <dt>Diferencia aceptada</dt>
+        <dd class="text-right font-mono tabular-nums">{{ importe(actual.diferenciaAceptada) }}</dd>
+      }
+      <dt class="font-semibold">Saldo</dt>
+      <dd class="text-right font-mono font-semibold tabular-nums">
+        {{ importe(comprobante.saldo!) }}
+      </dd>
+      <dt>Estado</dt>
+      <dd class="text-right">
+        @switch (comprobante.estado) {
+          @case ('PAGADO') {
+            <span class="insignia bg-success-container text-on-success-container">Pagado</span>
+          }
+          @case ('VENCIDO') {
+            <span class="insignia bg-error-container text-on-error-container">Vencido</span>
+          }
+          @default {
+            <span class="insignia bg-surface-high">Pendiente</span>
+          }
+        }
+      </dd>
+    </dl>
+
+    <div class="mt-4 flex flex-wrap gap-3">
+      @if (sePuedeCobrar(comprobante)) {
+        <button type="button" class="boton boton-primario" (click)="abrir('cobro')">Cobrar</button>
+        <button type="button" class="boton" (click)="abrir('anticipos')">Aplicar anticipo</button>
+      }
+      @if (!comprobante.faltantes.length) {
+        <button type="button" class="boton" (click)="agregarRetencion()">Agregar retención</button>
+      }
+      @if (actual.admiteAceptarDiferencia) {
+        <button type="button" class="boton" (click)="aceptarDiferencia(true)">
+          Aceptar los {{ importe(comprobante.saldo!) }} que faltan
+        </button>
+      }
+      @if (!esCero(actual.diferenciaAceptada)) {
+        <button type="button" class="boton" (click)="aceptarDiferencia(false)">
+          Dejar pendiente la diferencia
+        </button>
+      }
+    </div>
+
+    <section class="mt-8" aria-labelledby="titulo-pagos">
+      <h2 id="titulo-pagos" class="text-xl font-semibold">Pagos</h2>
+      <ul class="mt-3 grid gap-3">
+        @for (aplicacion of actual.aplicaciones; track $index) {
+          <li
+            class="flex items-start justify-between gap-4 rounded-sm border border-outline-variant bg-surface-lowest px-4 py-3"
+          >
+            <div>
+              <p>
+                <span class="font-semibold">{{
+                  aplicacion.esAnticipo ? 'Anticipo' : aplicacion.medio
+                }}</span>:
+                <span class="font-mono tabular-nums">{{ importe(aplicacion.importe) }}</span>, el
+                {{ fechaCorta(aplicacion.fecha) }}
+              </p>
+              @if (aplicacion.esAnticipo) {
+                <details class="mt-1">
+                  <summary class="cursor-pointer font-semibold text-primary">
+                    De dónde salió
+                  </summary>
+                  <p class="mt-1 wrap-anywhere">
+                    {{ aplicacion.medio }} de {{ aplicacion.empresa }}
+                    @if (aplicacion.recibido) {
+                      del {{ fechaCorta(aplicacion.fechaDelPago!) }}, por
+                      {{ importe(aplicacion.recibido) }}
+                    }
+                  </p>
+                  @if (aplicacion.aportes.length) {
+                    <table class="mt-2 text-left">
+                      <caption class="sr-only">
+                        Cobros que formaban el saldo en efectivo
+                      </caption>
+                      <thead>
+                        <tr>
+                          <th scope="col" class="pr-6 font-semibold">Cobro del</th>
+                          <th scope="col" class="pr-6 text-right font-semibold">Recibido</th>
+                          <th scope="col" class="pr-6 text-right font-semibold">Quedó a favor</th>
+                          <th scope="col" class="text-right font-semibold">Se usó</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (aporte of aplicacion.aportes; track $index) {
+                          <tr>
+                            <td class="pr-6">{{ fechaCorta(aporte.fecha) }}</td>
+                            <td class="pr-6 text-right font-mono tabular-nums">
+                              {{ importe(aporte.recibido) }}
+                            </td>
+                            <td class="pr-6 text-right font-mono tabular-nums">
+                              {{ importe(aporte.aporte) }}
+                            </td>
+                            <td class="text-right font-mono tabular-nums">
+                              {{ importe(aporte.aplicado) }}
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  }
+                </details>
+              }
+            </div>
+            @if (aplicacion.vigente) {
+              <div class="flex shrink-0 gap-2">
+                <button
+                  type="button"
+                  class="boton"
+                  [attr.aria-label]="
+                    'Corregir: ' + aplicacion.medio + ', ' + importe(aplicacion.importe)
+                  "
+                  (click)="corregirPago(aplicacion)"
+                >
+                  Corregir
+                </button>
+                <button
+                  type="button"
+                  class="boton text-error"
+                  [attr.aria-label]="
+                    'Deshacer: ' + aplicacion.medio + ', ' + importe(aplicacion.importe)
+                  "
+                  (click)="deshacerPago(aplicacion)"
+                >
+                  Deshacer
+                </button>
+              </div>
+            }
+          </li>
+        } @empty {
+          <li>Todavía no tiene pagos.</li>
+        }
+      </ul>
+    </section>
+
+    @if (actual.retenciones.length) {
+      <section class="mt-8" aria-labelledby="titulo-retenciones">
+        <h2 id="titulo-retenciones" class="text-xl font-semibold">Retenciones</h2>
+        <ul class="mt-3 grid gap-3">
+          @for (retencion of actual.retenciones; track $index) {
+            <li
+              class="flex items-start justify-between gap-4 rounded-sm border border-outline-variant bg-surface-lowest px-4 py-3"
+            >
+              <p class="wrap-anywhere">
+                <span class="font-mono tabular-nums">{{ importe(retencion.importe) }}</span>,
+                registrada el
+                {{ fechaCorta(retencion.fecha) }}
+                <span class="block">{{
+                  retencion.nroCertificado
+                    ? 'Certificado ' + retencion.nroCertificado
+                    : 'Sin número de certificado'
+                }}</span>
+              </p>
+              <div class="flex shrink-0 gap-2">
+                <button
+                  type="button"
+                  class="boton"
+                  [attr.aria-label]="'Corregir retención de ' + importe(retencion.importe)"
+                  (click)="corregirRetencion(retencion, $index)"
+                >
+                  Corregir
+                </button>
+                <button
+                  type="button"
+                  class="boton"
+                  [attr.aria-label]="
+                    'Pasar a otro comprobante la retención de ' + importe(retencion.importe)
+                  "
+                  (click)="trasladarRetencion(retencion, $index)"
+                >
+                  Pasar a otro
+                </button>
+                <button
+                  type="button"
+                  class="boton text-error"
+                  [attr.aria-label]="'Eliminar retención de ' + importe(retencion.importe)"
+                  (click)="eliminarRetencion(retencion, $index)"
+                >
+                  Eliminar
+                </button>
+              </div>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  }
+
+  @switch (abierto()) {
+    @case ('cobro') {
+      <app-cobro-dialogo
+        [empresaId]="comprobante.empresaId"
+        [empresa]="comprobante.empresa"
+        [cuit]="comprobante.cuit"
+        [elegido]="comprobante.id"
+        (guardado)="actualizar($event)"
+        (cerrado)="abierto.set(null)"
+      />
+    }
+    @case ('anticipos') {
+      <app-anticipos-dialogo
+        [comprobante]="comprobante"
+        (guardado)="actualizar($event)"
+        (cerrado)="abierto.set(null)"
+      />
+    }
+  }
+}
+
+@if (pedido(); as pedido) {
+  <app-importe-dialogo
+    [pedido]="pedido"
+    (guardado)="actualizar($event)"
+    (cerrado)="this.pedido.set(null)"
+  />
+}
+
+@if (aQuitar(); as quitar) {
+  <app-confirmar-eliminacion
+    [nombre]="quitar.nombre"
+    [boton]="quitar.boton"
+    [verbo]="quitar.boton === 'Deshacer' ? 'Deshacer' : 'Eliminar'"
+    [eliminar]="quitar.quitar"
+    (eliminada)="actualizar(quitar.aviso)"
+    (cerrada)="aQuitar.set(null)"
+  >
+    {{ quitar.explicacion }}
+  </app-confirmar-eliminacion>
+}

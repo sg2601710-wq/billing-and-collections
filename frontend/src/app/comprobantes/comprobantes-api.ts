@@ -69,7 +69,9 @@ export interface Comprobante {
   diasVencido: number | null;
   /** La del pago que lo canceló. */
   fechaDePago: string | null;
-  /** Lo que se le aplicó de cada pago. */
+  /** Lo cobrado por encima del total. Falta si no hay. */
+  excedente: string | null;
+  /** Lo que se le aplicó de cada pago y sus retenciones. */
   pagos: { medio: string; fecha: string; importe: string }[];
 }
 

@@ -79,6 +79,7 @@ export class Servicios {
       vencimiento: null,
       diasVencido: null,
       fechaDePago: null,
+      excedente: null,
       pagos: [],
     });
   }

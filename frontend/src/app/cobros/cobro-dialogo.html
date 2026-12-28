@@ -262,6 +262,44 @@
                   </p>
                 }
               </div>
+              @let errorRetencion = mensaje(parte.retencion);
+              <details class="col-span-2">
+                <summary class="cursor-pointer font-semibold text-primary">
+                  Tuvo una retención
+                </summary>
+                <div class="mt-1 grid grid-cols-2 gap-3">
+                  <div>
+                    <label [for]="'retencion-' + $index" class="font-semibold"
+                      >Importe retenido</label
+                    >
+                    <input
+                      [id]="'retencion-' + $index"
+                      class="campo mt-1 font-mono tabular-nums"
+                      inputmode="decimal"
+                      autocomplete="off"
+                      [formField]="parte.retencion"
+                      [attr.aria-invalid]="!!errorRetencion"
+                      [attr.aria-describedby]="errorRetencion ? 'error-retencion-' + $index : null"
+                    />
+                    @if (errorRetencion) {
+                      <p [id]="'error-retencion-' + $index" role="alert" class="mt-1 text-error">
+                        {{ errorRetencion }}
+                      </p>
+                    }
+                  </div>
+                  <div>
+                    <label [for]="'certificado-' + $index" class="font-semibold"
+                      >Certificado (opcional)</label
+                    >
+                    <input
+                      [id]="'certificado-' + $index"
+                      class="campo mt-1"
+                      autocomplete="off"
+                      [formField]="parte.certificado"
+                    />
+                  </div>
+                </div>
+              </details>
             </li>
           }
         </ul>
@@ -276,7 +314,10 @@
       @if (!proponiendo() && sinAplicar(); as resto) {
         <p class="rounded-sm bg-warning-container px-4 py-3 text-on-warning-container">
           @if (resto > 0) {
-            Quedan {{ enPesos(resto) }} sin aplicar, como anticipo de la empresa.
+            Quedan {{ enPesos(resto) }} sin aplicar.
+            {{
+              formulario.descartar().value() ? 'Se descartan.' : 'Son un anticipo de la empresa.'
+            }}
           } @else {
             El reparto supera lo recibido por {{ enPesos(resto) }}.
           }
@@ -284,6 +325,18 @@
       }
     </div>
 
+    @if (!proponiendo() && (sinAplicar() ?? 0) > 0) {
+      <label class="flex w-fit cursor-pointer items-center gap-3">
+        <input type="checkbox" class="size-5 accent-primary" [formField]="formulario.descartar" />
+        Descartar lo que sobra
+      </label>
+    }
+
+    @if (advertencia()) {
+      <p role="alert" class="rounded-sm bg-warning-container px-4 py-3 text-on-warning-container">
+        {{ advertencia() }}
+      </p>
+    }
     @if (error()) {
       <p role="alert" class="mensaje-error">{{ error() }}</p>
     }
@@ -295,7 +348,13 @@
         class="boton boton-primario"
         [disabled]="formulario().submitting() || proponiendo() || !cobrables()"
       >
-        {{ formulario().submitting() ? 'Registrando…' : 'Registrar cobro' }}
+        {{
+          formulario().submitting()
+            ? 'Registrando…'
+            : advertencia()
+              ? 'Registrar igual'
+              : 'Registrar cobro'
+        }}
       </button>
     </div>
   </form>

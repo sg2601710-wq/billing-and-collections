@@ -5,13 +5,15 @@ import com.facturacion.backend.dominio.Cheque;
 import com.facturacion.backend.dominio.Comprobante;
 import com.facturacion.backend.dominio.EstadoComprobante;
 import com.facturacion.backend.dominio.Factura;
+import com.facturacion.backend.dominio.Pago;
 import com.facturacion.backend.dominio.TipoComprobante;
 import com.facturacion.backend.dominio.Transferencia;
-import com.facturacion.backend.puertos.in.GestionarComprobantes.Aplicado;
 import com.facturacion.backend.puertos.in.GestionarComprobantes.Registrado;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -21,13 +23,14 @@ import java.util.List;
  * @param saldo falta si todavía no suma deuda, igual que el estado
  * @param diasVencido falta si no está vencido
  * @param fechaDePago la del pago que lo canceló; falta si no está pagado
+ * @param excedente lo cobrado por encima del total; falta si no hay
  * @param faltantes datos que faltan para completarlo; vacío si está completo
  */
 record ComprobanteResponse(Long id, Long empresaId, String empresa, String cuit, Long servicioId, String servicio,
 		TipoComprobante tipo, YearMonth periodo, String nro, LocalDate fechaEmision, String descripcion,
 		String montoSinIva, String montoTotal, String observacion, boolean sumaDeuda,
 		List<String> faltantes, String saldo, EstadoComprobante estado, LocalDate vencimiento,
-		Long diasVencido, LocalDate fechaDePago, List<PagoAplicado> pagos) {
+		Long diasVencido, LocalDate fechaDePago, String excedente, List<PagoAplicado> pagos) {
 
 	record PagoAplicado(String medio, LocalDate fecha, String importe) {
 	}
@@ -55,17 +58,30 @@ record ComprobanteResponse(Long id, Long empresaId, String empresa, String cuit,
 				estado == null ? null : comprobante.vencimiento(),
 				estado == EstadoComprobante.VENCIDO ? ChronoUnit.DAYS.between(comprobante.vencimiento(), cierre) : null,
 				estado == EstadoComprobante.PAGADO ? registrado.fechaDelUltimoPago(cierre).orElse(null) : null,
-				registrado.pagos().stream().filter(aplicado -> !aplicado.acreditacion().getFecha().isAfter(cierre))
-						.map(aplicado -> pago(aplicado, cierre)).toList());
+				estado == null || comprobante.excedenteDeCobros(cobros).signum() == 0 ? null
+						: HonorariosResponse.texto(comprobante.excedenteDeCobros(cobros)),
+				pagos(registrado, cierre));
 	}
 
-	private static PagoAplicado pago(Aplicado aplicado, LocalDate cierre) {
-		String medio = switch (aplicado.pago()) {
+	private static List<PagoAplicado> pagos(Registrado registrado, LocalDate cierre) {
+		List<PagoAplicado> pagos = new ArrayList<>();
+		registrado.pagos().stream().filter(aplicado -> !aplicado.acreditacion().getFecha().isAfter(cierre))
+				.forEach(aplicado -> pagos.add(new PagoAplicado(
+						(aplicado.acreditacion().isEsAnticipo() ? "Anticipo, " : "") + medio(aplicado.pago(), cierre),
+						aplicado.fecha(), HonorariosResponse.texto(aplicado.acreditacion().getMontoAplicado()))));
+		registrado.comprobante().getRetenciones().stream().filter(retencion -> !retencion.getFecha().isAfter(cierre))
+				.forEach(retencion -> pagos.add(new PagoAplicado("Retención", retencion.getFecha(),
+						HonorariosResponse.texto(retencion.getImporte()))));
+		pagos.sort(Comparator.comparing(PagoAplicado::fecha));
+		return pagos;
+	}
+
+	/** Por ejemplo, «Transferencia 9001». */
+	static String medio(Pago pago, LocalDate cierre) {
+		return switch (pago) {
 			case Transferencia transferencia -> "Transferencia " + transferencia.getNroOperacion();
 			case Cheque cheque -> "Cheque " + cheque.getNroCheque() + (cheque.estaVigente(cierre) ? "" : " (rechazado)");
 			default -> "Efectivo";
 		};
-		return new PagoAplicado(medio, aplicado.pago().getFechaPago(),
-				HonorariosResponse.texto(aplicado.acreditacion().getMontoAplicado()));
 	}
 }

@@ -156,6 +156,49 @@ class PagoTest {
 		assertEquals(new BigDecimal("50"), transferencia.disponible(MARZO_31));
 	}
 
+	@Test
+	void aplicarParteDeUnAnticipoConservaElResto() { // RN-027, RN-150 y RN-178
+		Transferencia pago = transferencia("1", "Macro", "50000");
+		Recibo recibo = new Recibo();
+		pago.aplicar(recibo, new BigDecimal("20000"), MARZO_31.plusDays(14), true);
+		assertEquals(new BigDecimal("30000"), pago.disponible());
+		assertEquals(new BigDecimal("50000"), pago.disponible(MARZO_31.plusDays(13)));
+		assertThrows(ReglaDeNegocioException.class,
+				() -> pago.aplicar(recibo, new BigDecimal("30000.01"), MARZO_31.plusDays(15), true));
+		assertEquals(new BigDecimal("20000"), pago.quitarAplicacion(recibo, MARZO_31.plusDays(14), true));
+		assertEquals(new BigDecimal("50000"), pago.disponible());
+	}
+
+	@Test
+	void descartarConservaLoRecibido() { // RF-024: $90.000 recibidos y $5.000 descartados
+		Transferencia pago = transferencia("1", "Macro", "90000");
+		pago.aplicar(new Recibo(), new BigDecimal("85000"), MARZO_31, false);
+		assertThrows(ReglaDeNegocioException.class, () -> pago.descartar(new BigDecimal("5000.01")));
+		pago.descartar(new BigDecimal("5000"));
+		assertEquals(new BigDecimal("90000"), pago.getMonto());
+		assertEquals(0, pago.disponible().signum());
+		pago.descartar(BigDecimal.ZERO);
+		assertEquals(new BigDecimal("5000"), pago.disponible());
+	}
+
+	@Test
+	void elSaldoEnEfectivoSoloIncluyeLosCobrosQueLoFormaban() { // RF-022
+		Recibo recibo = new Recibo();
+		Efectivo agotado = enEfectivo("100", 1);
+		agotado.aplicar(recibo, new BigDecimal("100"), MARZO_31.minusDays(20), true);
+		Efectivo primero = enEfectivo("50", 12);
+		Efectivo segundo = enEfectivo("30", 14);
+		Efectivo posterior = enEfectivo("10", 20);
+		primero.aplicar(recibo, new BigDecimal("50"), MARZO_31.minusDays(16), true);
+		assertEquals(List.of(primero, segundo), Efectivo.queFormabanElSaldo(
+				List.of(agotado, primero, segundo, posterior), MARZO_31.minusDays(15)));
+	}
+
+	private static Efectivo enEfectivo(String monto, int dia) {
+		return Efectivo.recibir(new Empresa("Empresa"), LocalDate.of(2026, 3, dia), new BigDecimal(monto), List.of(),
+				MARZO_31);
+	}
+
 	private static Cheque cheque() {
 		return Cheque.recibir(new Empresa("Empresa"), MARZO_31.plusDays(10), new BigDecimal("40000"),
 				List.of(new Acreditacion(new Recibo(), new BigDecimal("40000"), MARZO_31)), MARZO_31, "55", "20123456783",
