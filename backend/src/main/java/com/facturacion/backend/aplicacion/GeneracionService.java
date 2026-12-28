@@ -8,6 +8,7 @@ import com.facturacion.backend.puertos.out.ComprobanteRepository;
 import com.facturacion.backend.puertos.out.EmpresaRepository;
 import com.facturacion.backend.puertos.out.ServicioRepository;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -42,11 +43,29 @@ class GeneracionService implements GenerarComprobantes {
 		LocalDate hoy = LocalDate.now();
 		for (Pedido pedido : pedidos) {
 			// Se busca de nuevo en cada pedido para que tenga en cuenta los que se acaban de generar.
-			Servicio servicio = servicios.buscar(pedido.servicioId()).orElseThrow(
-					() -> new NoEncontradoException("El servicio no existe o fue eliminado. Actualizá el listado."));
+			Servicio servicio = buscar(pedido.servicioId());
 			Comprobante comprobante = servicio.generar(pedido.tipo(), pedido.periodo(), pedido.fechaEmision(),
 					pedido.monto(), pedido.mantenerHonorario(), hoy);
 			comprobantes.guardar(pedido.servicioId(), comprobante);
 		}
+	}
+
+	@Override
+	public void quitarRecordatorio(Long servicioId, YearMonth periodo) {
+		Servicio servicio = buscar(servicioId);
+		servicio.quitarRecordatorio(periodo, LocalDate.now());
+		servicios.actualizar(servicioId, servicio);
+	}
+
+	@Override
+	public void restaurarRecordatorio(Long servicioId, YearMonth periodo) {
+		Servicio servicio = buscar(servicioId);
+		servicio.restaurarRecordatorio(periodo);
+		servicios.actualizar(servicioId, servicio);
+	}
+
+	private Servicio buscar(Long servicioId) {
+		return servicios.buscar(servicioId).orElseThrow(
+				() -> new NoEncontradoException("El servicio no existe o fue eliminado. Actualizá el listado."));
 	}
 }

@@ -10,7 +10,7 @@ import java.time.YearMonth;
 /** Los importes van como texto, porque JavaScript perdería decimales al leerlos como números. */
 record PendienteResponse(Long empresaId, String empresa, Long servicioId, String servicio, LocalDate proximoAjuste,
 		TipoComprobante tipo, YearMonth periodo, String monto, String totalConIva, boolean montoEditable,
-		LocalDate fechaPropuesta, boolean plazoVencido, boolean ajustePendiente) {
+		LocalDate fechaPropuesta, boolean plazoVencido, boolean ajustePendiente, boolean sinRecordatorio) {
 
 	static PendienteResponse de(Pendiente pendiente) {
 		ComprobantePendiente comprobante = pendiente.comprobante();
@@ -20,6 +20,6 @@ record PendienteResponse(Long empresaId, String empresa, Long servicioId, String
 				HonorariosResponse.texto(comprobante.monto()),
 				llevaIva ? HonorariosResponse.texto(Factura.conIva(comprobante.monto())) : null,
 				comprobante.montoEditable(), comprobante.fechaPropuesta(), comprobante.plazoVencido(),
-				comprobante.ajustePendiente());
+				comprobante.ajustePendiente(), comprobante.sinRecordatorio());
 	}
 }

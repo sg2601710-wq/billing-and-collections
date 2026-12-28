@@ -15,7 +15,7 @@ public interface GestionarComprobantes {
 
 	/** Puede haber datos sin completar. Sin total, el de una factura se calcula con el IVA. Los recibos no tienen neto. */
 	record Datos(String nro, LocalDate fechaEmision, String descripcion, BigDecimal montoSinIva,
-			BigDecimal montoTotal) {
+			BigDecimal montoTotal, String observacion) {
 	}
 
 	/** Los de todas las empresas, por fecha de emisión y nombre de la empresa. */

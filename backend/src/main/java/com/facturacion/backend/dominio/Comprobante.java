@@ -21,6 +21,7 @@ public abstract class Comprobante {
 	private YearMonth periodo;
 	private LocalDate fechaInicioDeuda;
 	private LocalDate fechaInicioPlazo;
+	/** Nota interna, opcional (RF-017). */
 	private String observacion;
 	private boolean constanciaRecibida;
 	private boolean excluidoAvisoDiferencias;
@@ -40,6 +41,10 @@ public abstract class Comprobante {
 
 	/** Carga los importes finales. El neto es solo de las facturas. */
 	protected abstract void cargarMontos(BigDecimal sinIva, BigDecimal total);
+
+	public void setObservacion(String observacion) {
+		this.observacion = observacion == null || observacion.isBlank() ? null : observacion.strip();
+	}
 
 	/** Por ejemplo, «la factura 6261». */
 	public String identificacion() {

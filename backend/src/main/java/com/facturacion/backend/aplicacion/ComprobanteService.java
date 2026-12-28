@@ -65,6 +65,7 @@ class ComprobanteService implements GestionarComprobantes {
 	private void cargarDatos(Long id, Comprobante comprobante, Empresa empresa, Datos datos) {
 		comprobante.modificar(empresa, datos.nro(), datos.fechaEmision(), datos.descripcion(), datos.montoSinIva(),
 				datos.montoTotal(), LocalDate.now());
+		comprobante.setObservacion(datos.observacion());
 		if (comprobante.getNro() != null) {
 			comprobantes.listarPorNumero(comprobante.getNro()).forEach((otroId, otro) -> {
 				if (!otroId.equals(id) && otro.tipo() == comprobante.tipo()) {

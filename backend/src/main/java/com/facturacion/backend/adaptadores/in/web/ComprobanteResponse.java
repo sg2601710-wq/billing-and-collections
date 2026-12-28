@@ -16,7 +16,8 @@ import java.util.List;
  */
 record ComprobanteResponse(Long id, Long empresaId, String empresa, String cuit, Long servicioId, String servicio,
 		TipoComprobante tipo, YearMonth periodo, String nro, LocalDate fechaEmision, String descripcion,
-		String montoSinIva, String montoTotal, boolean sumaDeuda, List<String> faltantes) {
+		String montoSinIva, String montoTotal, String observacion, boolean sumaDeuda,
+		List<String> faltantes) {
 
 	static ComprobanteResponse de(Registrado registrado) {
 		Comprobante comprobante = registrado.comprobante();
@@ -27,7 +28,8 @@ record ComprobanteResponse(Long id, Long empresaId, String empresa, String cuit,
 				registrado.servicio(), comprobante.tipo(), comprobante.getPeriodo(), comprobante.getNro(),
 				comprobante.getFechaEmision(), comprobante.getDescripcion(),
 				comprobante instanceof Factura factura ? HonorariosResponse.texto(factura.getMontoSinIva()) : null,
-				HonorariosResponse.texto(comprobante.getMontoTotal()), comprobante.getFechaInicioDeuda() != null,
+				HonorariosResponse.texto(comprobante.getMontoTotal()), comprobante.getObservacion(),
+				comprobante.getFechaInicioDeuda() != null,
 				comprobante.datosFaltantes(registrado.empresa()));
 	}
 }

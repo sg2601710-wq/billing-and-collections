@@ -1,7 +1,9 @@
 package com.facturacion.backend.adaptadores.in.web;
 
+import com.facturacion.backend.dominio.Factura;
 import com.facturacion.backend.dominio.TipoComprobante;
 import com.facturacion.backend.puertos.in.GestionarComprobantes;
+import java.math.BigDecimal;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -27,6 +29,12 @@ class ComprobanteController {
 	@GetMapping("/api/comprobantes")
 	List<ComprobanteResponse> listar() {
 		return comprobantes.listar().stream().map(ComprobanteResponse::de).toList();
+	}
+
+	/** Lo muestra el formulario mientras se escribe el neto. */
+	@GetMapping("/api/comprobantes/total-con-iva")
+	String totalConIva(@RequestParam BigDecimal neto) {
+		return HonorariosResponse.texto(Factura.conIva(neto));
 	}
 
 	@PostMapping(DEL_SERVICIO)

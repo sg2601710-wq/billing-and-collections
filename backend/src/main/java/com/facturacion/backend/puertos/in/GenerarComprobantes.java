@@ -18,9 +18,17 @@ public interface GenerarComprobantes {
 			boolean mantenerHonorario) {
 	}
 
-	/** Los de todas las empresas hasta el mes en curso, del mes más antiguo al más reciente. */
+	/**
+	 * Los de todas las empresas hasta el mes en curso, del mes más antiguo al más reciente. Incluye los que no tienen
+	 * recordatorio.
+	 */
 	List<Pendiente> pendientes();
 
 	/** Genera todos los pedidos o, si alguno no se puede, ninguno. */
 	void generar(List<Pedido> pedidos);
+
+	/** Deja de recordar los comprobantes pendientes de ese mes del servicio, que se pueden restaurar. */
+	void quitarRecordatorio(Long servicioId, YearMonth periodo);
+
+	void restaurarRecordatorio(Long servicioId, YearMonth periodo);
 }

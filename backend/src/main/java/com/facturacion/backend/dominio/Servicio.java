@@ -23,6 +23,7 @@ public class Servicio {
 	private boolean esEventual;
 	/** Fecha del próximo ajuste previsto. Es opcional (RN-046). */
 	private LocalDate proximoAjuste;
+	/** Meses facturables que no se recuerda generar. Valen para la factura y el recibo del mes (RF-006). */
 	private List<YearMonth> periodosSinRecordatorio = new ArrayList<>();
 	@Setter(AccessLevel.NONE)
 	private List<VigenciaServicio> vigencias = List.of();
@@ -294,7 +295,22 @@ public class Servicio {
 				&& honorario.filter(vigente -> vigente.mes().isBefore(YearMonth.from(proximoAjuste))).isPresent();
 		return new ComprobantePendiente(tipo, mes, honorario.map(HistoricoHonorario::getMonto).orElse(null),
 				esElPrimero, mes.equals(YearMonth.from(hoy)) ? hoy : mes.atEndOfMonth(),
-				hoy.isAfter(mes.plusMonths(1).atDay(4)), ajustePendiente);
+				hoy.isAfter(mes.plusMonths(1).atDay(4)), ajustePendiente, periodosSinRecordatorio.contains(mes));
+	}
+
+	/** El mes sigue siendo facturable: deja de recordarse hasta que se restaure (RF-006). */
+	public void quitarRecordatorio(YearMonth mes, LocalDate hoy) {
+		if (pendientesDeGenerar(hoy).stream().noneMatch(pendiente -> pendiente.periodo().equals(mes))) {
+			throw new ReglaDeNegocioException("«" + nombre + "» ya no tiene comprobantes pendientes de "
+					+ Fechas.enPalabras(mes) + ". Actualizá el listado.");
+		}
+		if (!periodosSinRecordatorio.contains(mes)) {
+			periodosSinRecordatorio.add(mes);
+		}
+	}
+
+	public void restaurarRecordatorio(YearMonth mes) {
+		periodosSinRecordatorio.remove(mes);
 	}
 
 	/**
