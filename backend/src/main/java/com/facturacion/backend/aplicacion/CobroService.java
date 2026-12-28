@@ -460,6 +460,15 @@ class CobroService implements RegistrarCobros {
 	}
 
 	@Override
+	@Transactional(readOnly = true)
+	public Map<Long, DetalleDePago> listarPagos() {
+		Map<Long, Empresa> todas = empresas.listar();
+		Map<Long, DetalleDePago> detalles = new LinkedHashMap<>();
+		pagos.listar().forEach((id, pago) -> detalles.put(id, new DetalleDePago(idDe(pago.getEmpresa(), todas), pago)));
+		return detalles;
+	}
+
+	@Override
 	public void corregirPago(Long pagoId, DatosDePago datos) {
 		Pago pago = buscarPago(pagoId);
 		pago.corregir(datos.fecha(), datos.monto(), datos.aplicaciones(), LocalDate.now(), datos.confirmada());

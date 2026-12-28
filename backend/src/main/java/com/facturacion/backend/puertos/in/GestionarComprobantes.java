@@ -102,4 +102,7 @@ public interface GestionarComprobantes {
 	void aceptarDiferencia(Long empresaId, Long id);
 
 	void quitarDiferencia(Long empresaId, Long id);
+
+	/** Lo quita del aviso de diferencias de honorarios, o lo vuelve a incluir (RF-030). */
+	void avisarDiferencia(Long empresaId, Long id, boolean avisar);
 }

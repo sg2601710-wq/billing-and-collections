@@ -268,12 +268,20 @@ class CobroController {
 	record PagoResponse(Long id, Long empresaId, String empresa, String medio, String tipo, LocalDate fecha, String monto,
 			String disponible, String descartado, boolean vigente, String nroOperacion, String bancoOrigen,
 			String bancoDestino, TipoCuenta tipoCuenta, LocalDate fechaCancelacion, String nroCheque, String cuitEmisor,
-			List<CubiertoResponse> aplicaciones) {
+			EstadoCheque estadoCheque, LocalDate fechaRegistro, List<CubiertoResponse> aplicaciones) {
 	}
 
 	@GetMapping(PAGO)
 	PagoResponse detallarPago(@PathVariable Long pagoId) {
-		RegistrarCobros.DetalleDePago detalle = cobros.detallarPago(pagoId);
+		return pago(pagoId, cobros.detallarPago(pagoId));
+	}
+
+	@GetMapping("/api/pagos")
+	List<PagoResponse> listarPagos() {
+		return cobros.listarPagos().entrySet().stream().map(pago -> pago(pago.getKey(), pago.getValue())).toList();
+	}
+
+	private static PagoResponse pago(Long pagoId, RegistrarCobros.DetalleDePago detalle) {
 		Pago pago = detalle.pago();
 		Transferencia transferencia = pago instanceof Transferencia otra ? otra : null;
 		Cheque cheque = pago instanceof Cheque otro ? otro : null;
@@ -287,6 +295,7 @@ class CobroController {
 				transferencia == null ? null : transferencia.getTipoCuenta(),
 				transferencia == null ? null : transferencia.getFechaCancelacion(),
 				cheque == null ? null : cheque.getNroCheque(), cheque == null ? null : cheque.getCuitEmisor(),
+				cheque == null ? null : cheque.getEstadoCheque(), pago.getFechaRegistro(),
 				pago.getAcreditaciones().stream().map(acreditacion -> new CubiertoResponse(
 						acreditacion.getComprobante().identificacion(), acreditacion.getComprobante().getNombreEmpresa(),
 						acreditacion.isEsAnticipo() ? acreditacion.getFecha() : pago.getFechaPago(),

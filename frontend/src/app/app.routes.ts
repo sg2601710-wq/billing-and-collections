@@ -34,6 +34,16 @@ export const routes: Routes = [
     loadComponent: () => import('./cobros/detalle').then((m) => m.DetalleDeComprobante),
   },
   {
+    path: 'pagos',
+    title: 'Pagos · Sistema de Facturación',
+    loadComponent: () => import('./cobros/pagos').then((m) => m.Pagos),
+  },
+  {
+    path: 'diferencias',
+    title: 'Diferencias de honorarios · Sistema de Facturación',
+    loadComponent: () => import('./comprobantes/diferencias').then((m) => m.Diferencias),
+  },
+  {
     path: 'pagos/:pagoId',
     title: 'Pago · Sistema de Facturación',
     loadComponent: () => import('./cobros/pago').then((m) => m.DetalleDePago),

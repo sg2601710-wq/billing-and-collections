@@ -1,0 +1,146 @@
+<h1 class="text-[1.75rem]/[2.125rem] font-bold tracking-tight">Diferencias de honorarios</h1>
+<p class="mt-1 text-on-surface-variant">
+  Comprobantes que se generaron antes de cargar un ajuste y todavía tienen deuda. Decidí qué hacer
+  con cada uno.
+</p>
+
+<div role="status">
+  @if (aviso()) {
+    <p class="mt-4 rounded-sm bg-success-container px-4 py-3 text-on-success-container">
+      {{ aviso() }}
+    </p>
+  }
+</div>
+@if (error()) {
+  <p role="alert" class="mensaje-error mt-4">{{ error() }}</p>
+}
+
+@if (listado.error()) {
+  <div role="alert" class="mensaje-error mt-4 flex items-center justify-between gap-4">
+    <p>{{ errorDeCarga() }}</p>
+    <button type="button" class="boton shrink-0" (click)="listado.reload()">
+      Volver a intentar
+    </button>
+  </div>
+} @else if (!listado.hasValue()) {
+  <p role="status" class="mt-6">Cargando diferencias…</p>
+} @else {
+  @if (visibles().length) {
+    <div class="mt-6 rounded-sm border border-outline-variant bg-surface-lowest">
+      <table class="w-full text-left">
+        <caption class="sr-only">
+          Comprobantes con diferencia, del más antiguo al más reciente
+        </caption>
+        <thead class="bg-surface-low">
+          <tr class="border-b border-outline-variant">
+            <th scope="col" class="px-4 py-2 font-semibold">Comprobante</th>
+            <th scope="col" class="px-4 py-2 font-semibold">Empresa y servicio</th>
+            <th scope="col" class="px-4 py-2 text-right font-semibold">Diferencia</th>
+            <th scope="col" class="w-px px-4 py-2 font-semibold">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (diferencia of visibles(); track diferencia.comprobante.id) {
+            @let comprobante = diferencia.comprobante;
+            <tr
+              class="border-b border-outline-variant align-top transition-colors duration-[120ms] last:border-b-0 hover:bg-surface-low"
+            >
+              <th scope="row" class="px-4 py-2 font-normal whitespace-nowrap">
+                <a
+                  [routerLink]="[
+                    '/empresas',
+                    comprobante.empresaId,
+                    'comprobantes',
+                    comprobante.id,
+                  ]"
+                  class="block font-semibold text-primary underline"
+                  >{{ titulo(comprobante) }}</a
+                >
+                <span class="block first-letter:uppercase">{{ mes(comprobante.periodo!) }}</span>
+                <span class="block">Emisión: {{ fechaCorta(comprobante.fechaEmision) }}</span>
+              </th>
+              <td class="px-4 py-2 wrap-anywhere">
+                <span class="block font-semibold">{{ comprobante.empresa }}</span>
+                {{ comprobante.servicio }}
+              </td>
+              <td class="px-4 py-2 text-right whitespace-nowrap">
+                <span class="block font-mono font-semibold tabular-nums">{{
+                  importe(diferencia.conIva ?? diferencia.importe)
+                }}</span>
+                @if (diferencia.conIva) {
+                  <span class="block">Con IVA. Sin IVA: {{ importe(diferencia.importe) }}</span>
+                }
+                <span class="block text-on-surface-variant"
+                  >Total actual: {{ importe(comprobante.montoTotal!) }}</span
+                >
+              </td>
+              <td class="px-4 py-2 whitespace-nowrap">
+                <button
+                  type="button"
+                  class="boton"
+                  [attr.aria-label]="'Corregir: ' + titulo(comprobante)"
+                  (click)="corregir(diferencia)"
+                >
+                  Corregir
+                </button>
+                <button
+                  type="button"
+                  class="boton ml-2"
+                  [attr.aria-label]="'Quitar del aviso: ' + titulo(comprobante)"
+                  (click)="avisar(diferencia, false)"
+                >
+                  Quitar del aviso
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <p class="mt-6">No hay diferencias para revisar.</p>
+  }
+
+  @if (quitadas().length) {
+    <section class="mt-8" aria-labelledby="titulo-quitadas">
+      <h2 id="titulo-quitadas" class="text-xl font-semibold">Fuera del aviso</h2>
+      <p class="text-on-surface-variant">
+        Su importe no coincide con el honorario del mes, pero los quitaste del aviso o no viene de
+        un ajuste atrasado.
+      </p>
+      <ul class="mt-3 rounded-sm border border-outline-variant bg-surface-lowest">
+        @for (diferencia of quitadas(); track diferencia.comprobante.id) {
+          @let comprobante = diferencia.comprobante;
+          <li
+            class="flex items-center justify-between gap-4 border-b border-outline-variant px-4 py-2 last:border-b-0"
+          >
+            <span class="min-w-0 wrap-anywhere">
+              <span class="block font-semibold"
+                >{{ titulo(comprobante) }}, {{ comprobante.empresa }}</span
+              >
+              {{ comprobante.servicio }}, {{ mes(comprobante.periodo!) }}. Diferencia:
+              {{ importe(diferencia.conIva ?? diferencia.importe) }}
+            </span>
+            <button
+              type="button"
+              class="boton shrink-0"
+              [attr.aria-label]="'Incluir en el aviso: ' + titulo(comprobante)"
+              (click)="avisar(diferencia, true)"
+            >
+              Incluir en el aviso
+            </button>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+}
+
+@if (enEdicion(); as comprobante) {
+  <app-comprobante-dialogo
+    [comprobante]="comprobante"
+    [titulo]="'Corregir ' + titulo(comprobante) + ' de ' + comprobante.empresa"
+    (guardado)="actualizar('Se corrigió «' + titulo($event) + '».')"
+    (cerrado)="enEdicion.set(null)"
+  />
+}

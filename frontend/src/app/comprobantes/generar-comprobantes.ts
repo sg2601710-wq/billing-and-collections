@@ -5,6 +5,7 @@ import {
   ElementRef,
   inject,
   Injector,
+  linkedSignal,
   signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -112,6 +113,8 @@ export class GenerarComprobantes {
   protected readonly importe = importe;
   protected readonly mes = mes;
   protected readonly aviso = signal('');
+  /** Comprobantes ya generados que el último ajuste dejó con otro importe. Se descarta al cambiar el aviso. */
+  protected readonly conDiferencia = linkedSignal({ source: this.aviso, computation: () => 0 });
   /** El aviso es de comprobantes recién generados. */
   protected readonly seGenero = signal(false);
   protected readonly error = signal('');
@@ -198,9 +201,10 @@ export class GenerarComprobantes {
     }
   }
 
-  protected honorarioGuardado(): void {
+  protected honorarioGuardado(conDiferencia: number): void {
     this.seGenero.set(false);
     this.aviso.set('Se guardó el honorario.');
+    this.conDiferencia.set(conDiferencia);
     this.pendientes.reload();
   }
 

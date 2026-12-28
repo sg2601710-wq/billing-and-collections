@@ -39,11 +39,11 @@ class HonorarioController {
 				.de(honorarios.calcular(empresaId, servicioId, corregido, solicitud.aDominio(tipo)));
 	}
 
+	/** Devuelve cuántos comprobantes ya generados quedaron con otro importe. */
 	@PostMapping("/{tipo}")
-	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void registrar(@PathVariable Long empresaId, @PathVariable Long servicioId,
+	int registrar(@PathVariable Long empresaId, @PathVariable Long servicioId,
 			@PathVariable TipoComprobante tipo, @RequestBody HonorarioRequest solicitud) {
-		honorarios.cargar(empresaId, servicioId, null, solicitud.aDominio(tipo));
+		return honorarios.cargar(empresaId, servicioId, null, solicitud.aDominio(tipo)).size();
 	}
 
 	@PutMapping("/{tipo}/{mes}")

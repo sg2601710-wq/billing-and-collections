@@ -42,7 +42,8 @@ export class HonorarioDialogo {
   readonly honorario = input<Honorario>();
   /** Fecha que se propone para uno nuevo. */
   readonly proximoAjuste = input<string | null>(null);
-  readonly guardado = output<void>();
+  /** Con la cantidad de comprobantes ya generados que quedaron con otro importe. */
+  readonly guardado = output<number>();
   readonly cerrado = output<void>();
 
   protected readonly fecha = fecha;
@@ -126,8 +127,7 @@ export class HonorarioDialogo {
   private async guardar(): Promise<undefined> {
     this.error.set('');
     try {
-      await this.api.guardar(this.url(), this.honorario(), this.aEnviar());
-      this.guardado.emit();
+      this.guardado.emit(await this.api.guardar(this.url(), this.honorario(), this.aEnviar()));
       this.dialogo().nativeElement.close();
     } catch (error) {
       this.error.set(mensajeDeError(error));

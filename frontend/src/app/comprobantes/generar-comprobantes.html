@@ -10,6 +10,14 @@
   @if (aviso()) {
     <p class="mt-4 rounded-sm bg-success-container px-4 py-3 text-on-success-container">
       {{ aviso() }}
+      @if (conDiferencia()) {
+        {{
+          conDiferencia() === 1
+            ? 'Hay 1 comprobante ya generado con otro importe.'
+            : 'Hay ' + conDiferencia() + ' comprobantes ya generados con otro importe.'
+        }}
+        <a routerLink="/diferencias" class="font-semibold underline">Revisar diferencias</a>
+      }
       @if (seGenero()) {
         <a routerLink="/comprobantes" class="font-semibold underline">Completar sus datos</a>
       }
@@ -335,7 +343,7 @@
     [proximoAjuste]="
       pendiente.ajustePendiente ? pendiente.proximoAjuste : pendiente.periodo + '-01'
     "
-    (guardado)="honorarioGuardado()"
+    (guardado)="honorarioGuardado($event)"
     (cerrado)="honorarioDe.set(null)"
   />
 }

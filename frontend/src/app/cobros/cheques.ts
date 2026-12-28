@@ -3,14 +3,7 @@ import { RouterLink } from '@angular/router';
 import { fechaCorta, importe } from '../formato';
 import { mensajeDeError } from '../mensaje-de-error';
 import { Accion, ChequeDialogo } from './cheque-dialogo';
-import { Cheque, CobrosApi, EstadoCheque } from './cobros-api';
-
-const ESTADOS: Record<EstadoCheque, string> = {
-  PENDIENTE_DE_LIQUIDACION: 'Pendiente de liquidación',
-  DEPOSITADO: 'Depositado',
-  ENTREGADO: 'Entregado',
-  RECHAZADO: 'Rechazado',
-};
+import { Cheque, CobrosApi, ESTADOS_DE_CHEQUE } from './cobros-api';
 
 @Component({
   selector: 'app-cheques',
@@ -30,8 +23,8 @@ export class Cheques {
 
   protected readonly fechaCorta = fechaCorta;
   protected readonly importe = importe;
-  protected readonly nombreDelEstado = ESTADOS;
-  protected readonly estados = Object.entries(ESTADOS);
+  protected readonly nombreDelEstado = ESTADOS_DE_CHEQUE;
+  protected readonly estados = Object.entries(ESTADOS_DE_CHEQUE);
   protected readonly aviso = signal('');
   protected readonly enCurso = signal<{ cheque: Cheque; accion: Accion } | null>(null);
 

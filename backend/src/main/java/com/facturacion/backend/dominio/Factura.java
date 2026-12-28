@@ -43,4 +43,9 @@ public class Factura extends Comprobante {
 		}
 		setMontoTotal(total);
 	}
+
+	@Override
+	public BigDecimal diferenciaCon(BigDecimal honorario) {
+		return montoSinIva == null ? BigDecimal.ZERO : honorario.subtract(montoSinIva);
+	}
 }

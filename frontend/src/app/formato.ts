@@ -10,7 +10,9 @@ export function numero(valor: string, decimalesMinimos = 0): string {
 
 /** Con espacio duro, para que el signo no quede en otro renglón. */
 export function importe(valor: string): string {
-  return `$\u00a0${numero(valor, 2)}`;
+  return valor.startsWith('-')
+    ? `-$\u00a0${numero(valor.slice(1), 2)}`
+    : `$\u00a0${numero(valor, 2)}`;
 }
 
 /** «107.501,075» → «107501.075». Null si no se entiende: «100.5» podría ser cien o mil. */

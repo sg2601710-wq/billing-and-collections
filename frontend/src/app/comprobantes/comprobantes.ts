@@ -2,14 +2,18 @@ import { Component, computed, inject, input, linkedSignal, signal } from '@angul
 import { RouterLink } from '@angular/router';
 import { CobroDialogo } from '../cobros/cobro-dialogo';
 import { ConfirmarEliminacion } from '../confirmar-eliminacion';
+import { estaEnRango, FiltroDeFechas, SIN_RANGO } from '../filtro-de-fechas';
 import { fechaCorta, importe, mes, sinTildes } from '../formato';
 import { mensajeDeError } from '../mensaje-de-error';
 import { ComprobanteDialogo } from './comprobante-dialogo';
 import { Comprobante, ComprobantesApi, sePuedeCobrar, titulo } from './comprobantes-api';
 
+/** Filas que se agregan cada vez, para que la página no se vuelva lenta con años de datos. */
+const POR_TANDA = 100;
+
 @Component({
   selector: 'app-comprobantes',
-  imports: [CobroDialogo, ComprobanteDialogo, ConfirmarEliminacion, RouterLink],
+  imports: [CobroDialogo, ComprobanteDialogo, ConfirmarEliminacion, FiltroDeFechas, RouterLink],
   templateUrl: './comprobantes.html',
 })
 export class Comprobantes {
@@ -19,35 +23,42 @@ export class Comprobantes {
   protected readonly errorDeCarga = computed(() => mensajeDeError(this.listado.error()));
   /** Del más antiguo al más reciente. */
   protected readonly todos = computed(() => (this.listado.hasValue() ? this.listado.value() : []));
-  protected readonly incompletos = computed(() =>
-    this.todos().filter((comprobante) => comprobante.faltantes.length > 0),
-  );
-
-  protected readonly sinCobrar = computed(() =>
-    this.todos().filter(({ estado }) => estado === 'PENDIENTE' || estado === 'VENCIDO'),
-  );
-
   /** Viene de la dirección de la página: incompletos, sinCobrar o todos. */
   readonly mostrar = input<string>();
   protected readonly vista = linkedSignal(() => this.mostrar() ?? 'incompletos');
   protected readonly busqueda = signal('');
-  /** Fecha de emisión, por ejemplo 2026-05-01. Vacía para no filtrar. */
-  protected readonly emision = signal('');
-  protected readonly visibles = computed(() => {
+  /** De la emisión o del mes facturado, uno por vez (RF-031). */
+  protected readonly fechas = signal(SIN_RANGO);
+  /** Los que coinciden con la búsqueda, del más antiguo al más reciente. */
+  private readonly coincidentes = computed(() => {
     // Cada palabra puede ser parte del nombre o el número, para combinarlos.
     const palabras = sinTildes(this.busqueda()).split(/\s+/).filter(Boolean);
-    const base =
-      this.vista() === 'todos'
-        ? [...this.todos()].reverse()
-        : this.vista() === 'sinCobrar'
-          ? this.sinCobrar()
-          : this.incompletos();
-    return base.filter(
-      ({ empresa, nro, fechaEmision }) =>
-        (!this.emision() || fechaEmision === this.emision()) &&
+    const fechas = this.fechas();
+    return this.todos().filter(
+      ({ empresa, nro, fechaEmision, periodo }) =>
+        estaEnRango(fechas.periodo ? periodo : fechaEmision, fechas) &&
         palabras.every((palabra) => sinTildes(empresa).includes(palabra) || nro === palabra),
     );
   });
+  protected readonly encontrados = computed(() => {
+    const coincidentes = this.coincidentes();
+    return this.vista() === 'todos'
+      ? [...coincidentes].reverse()
+      : coincidentes.filter(
+          this.vista() === 'sinCobrar'
+            ? ({ estado }) => estado === 'PENDIENTE' || estado === 'VENCIDO'
+            : ({ faltantes }) => faltantes.length > 0,
+        );
+  });
+  /** Los que coinciden, pero no están entre los pendientes que se muestran. */
+  protected readonly enOtraVista = computed(
+    () => this.coincidentes().length - this.encontrados().length,
+  );
+  private readonly limite = linkedSignal({
+    source: this.encontrados,
+    computation: () => POR_TANDA,
+  });
+  protected readonly visibles = computed(() => this.encontrados().slice(0, this.limite()));
 
   protected readonly fechaCorta = fechaCorta;
   protected readonly importe = importe;
@@ -72,6 +83,10 @@ export class Comprobantes {
   /** Por ejemplo, «Efectivo ($ 40,00) y Cheque 12 ($ 100,00)». */
   protected pagosDe({ pagos }: Comprobante): string {
     return this.lista.format(pagos.map((pago) => `${pago.medio} (${importe(pago.importe)})`));
+  }
+
+  protected mostrarMas(): void {
+    this.limite.update((limite) => limite + POR_TANDA);
   }
 
   protected abrirFormulario(comprobante: Comprobante): void {

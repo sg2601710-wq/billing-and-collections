@@ -133,6 +133,19 @@ export function comprobanteDelTrabajo({
   };
 }
 
+/** Comprobante generado a un honorario que después cambió. */
+export interface Diferencia {
+  comprobante: Comprobante;
+  /** El que rige en su mes, sin IVA en las facturas. */
+  honorario: string;
+  totalPropuesto: string;
+  /** Lo que falta para llegar al honorario, sin IVA en las facturas. Es negativo si bajó. */
+  importe: string;
+  /** Falta en los recibos. */
+  conIva: string | null;
+  quitada: boolean;
+}
+
 export function sePuedeCobrar({ estado, faltantes }: Comprobante): boolean {
   return (estado === 'PENDIENTE' || estado === 'VENCIDO') && faltantes.length === 0;
 }
@@ -219,6 +232,17 @@ export class ComprobantesApi {
     await firstValueFrom(
       this.http.put(`/api/empresas/${empresaId}/comprobantes/${id}/destino`, destino),
     );
+  }
+
+  /** Se llama al crear el componente, que es dueño del listado. */
+  diferencias(): HttpResourceRef<Diferencia[] | undefined> {
+    return httpResource<Diferencia[]>(() => '/api/diferencias-de-honorarios');
+  }
+
+  /** Lo quita del aviso de diferencias, o lo vuelve a incluir. */
+  async avisarDiferencia({ empresaId, id }: Comprobante, avisar: boolean): Promise<void> {
+    const url = `/api/empresas/${empresaId}/comprobantes/${id}/aviso-de-diferencia`;
+    await firstValueFrom(avisar ? this.http.put(url, null) : this.http.delete(url));
   }
 
   async eliminar(comprobante: Comprobante): Promise<void> {

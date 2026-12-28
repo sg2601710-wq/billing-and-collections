@@ -307,6 +307,11 @@ class ComprobanteService implements GestionarComprobantes {
 		cambiar(empresaId, id, registrado -> registrado.comprobante().quitarDiferencia());
 	}
 
+	@Override
+	public void avisarDiferencia(Long empresaId, Long id, boolean avisar) {
+		cambiar(empresaId, id, registrado -> registrado.comprobante().setExcluidoAvisoDiferencias(!avisar));
+	}
+
 	private void cambiar(Long empresaId, Long id, Consumer<Registrado> cambio) {
 		Registrado registrado = buscarRegistrado(empresaId, id);
 		cambio.accept(registrado);

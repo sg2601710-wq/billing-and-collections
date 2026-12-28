@@ -1,0 +1,143 @@
+<h1 class="text-[1.75rem]/[2.125rem] font-bold tracking-tight">Pagos</h1>
+
+@if (listado.error()) {
+  <div role="alert" class="mensaje-error mt-4 flex items-center justify-between gap-4">
+    <p>{{ errorDeCarga() }}</p>
+    <button type="button" class="boton shrink-0" (click)="listado.reload()">
+      Volver a intentar
+    </button>
+  </div>
+} @else if (!listado.hasValue()) {
+  <p role="status" class="mt-6">Cargando pagos…</p>
+} @else if (todos().length === 0) {
+  <div class="mt-6 border border-outline-variant bg-surface-lowest p-6">
+    <h2 class="text-xl font-semibold">Todavía no hay pagos</h2>
+    <p class="mt-1">Se registran con «Cobrar», desde Comprobantes o Empresas.</p>
+  </div>
+} @else {
+  <search class="mt-6 flex flex-wrap items-end gap-4">
+    <div class="w-full max-w-xs">
+      <label for="empresa" class="font-semibold">Empresa</label>
+      <input
+        #campo
+        id="empresa"
+        type="search"
+        class="campo mt-1 block"
+        autocomplete="off"
+        [value]="empresa()"
+        (input)="empresa.set(campo.value)"
+      />
+    </div>
+    <div>
+      <label for="tipo" class="font-semibold">Medio de pago</label>
+      <select #tipos id="tipo" class="campo mt-1 block" (change)="tipo.set(tipos.value)">
+        <option value="">Todos</option>
+        <option value="transferencia">Transferencia</option>
+        <option value="cheque">Cheque</option>
+        <option value="efectivo">Efectivo</option>
+      </select>
+    </div>
+    @if (tipo() === 'cheque') {
+      <div>
+        <label for="estado" class="font-semibold">Estado</label>
+        <select
+          #opciones
+          id="estado"
+          class="campo mt-1 block"
+          (change)="estado.set(opciones.value)"
+        >
+          <option value="">Todos</option>
+          @for (opcion of estados; track opcion[0]) {
+            <option [value]="opcion[0]">{{ opcion[1] }}</option>
+          }
+        </select>
+      </div>
+    }
+    <app-filtro-de-fechas
+      nombre="fecha"
+      [etiqueta]="tipo() === 'cheque' ? 'Fecha de cobro' : 'Fecha'"
+      [(rango)]="fecha"
+    />
+    @if (tipo() === 'cheque') {
+      <app-filtro-de-fechas nombre="registro" etiqueta="Fecha de registro" [(rango)]="registro" />
+    }
+  </search>
+
+  <p role="status" class="mt-4 text-on-surface-variant">
+    {{ encontrados().length }} de {{ todos().length }} {{ todos().length === 1 ? 'pago' : 'pagos' }}
+  </p>
+
+  @if (visibles().length) {
+    <div class="mt-2 rounded-sm border border-outline-variant bg-surface-lowest">
+      <table class="w-full text-left">
+        <caption class="sr-only">
+          Pagos, del más reciente al más antiguo
+        </caption>
+        <thead class="bg-surface-low">
+          <tr class="border-b border-outline-variant">
+            <th scope="col" class="px-4 py-2 font-semibold">Pago</th>
+            <th scope="col" class="px-4 py-2 font-semibold">Empresa</th>
+            <th scope="col" class="px-4 py-2 font-semibold">Fecha</th>
+            <th scope="col" class="px-4 py-2 text-right font-semibold">Importe</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (pago of visibles(); track pago.id) {
+            <tr
+              class="border-b border-outline-variant align-top transition-colors duration-[120ms] last:border-b-0 hover:bg-surface-low"
+            >
+              <th scope="row" class="px-4 py-2 font-normal wrap-anywhere">
+                <a
+                  [routerLink]="['/pagos', pago.id]"
+                  class="font-semibold text-primary underline"
+                  >{{ pago.medio }}</a
+                >
+                @if (pago.estadoCheque) {
+                  <span class="block">{{ nombreDelEstado[pago.estadoCheque] }}</span>
+                }
+                <details class="mt-1">
+                  <summary class="cursor-pointer font-semibold text-primary">
+                    {{ pago.vigente ? 'Qué cubre' : 'Qué cubría' }}
+                  </summary>
+                  <ul class="mt-1 grid gap-1">
+                    @for (cubierto of pago.aplicaciones; track $index) {
+                      <li class="first-letter:uppercase">
+                        {{ cubierto.comprobante }}, {{ cubierto.empresa }}:
+                        {{ importe(cubierto.importe) }}
+                      </li>
+                    } @empty {
+                      <li>Ningún comprobante.</li>
+                    }
+                  </ul>
+                  @if (!esCero(pago.disponible)) {
+                    <p>Disponible: {{ importe(pago.disponible) }}</p>
+                  }
+                  @if (!esCero(pago.descartado)) {
+                    <p>Descartado: {{ importe(pago.descartado) }}</p>
+                  }
+                </details>
+              </th>
+              <td class="px-4 py-2 wrap-anywhere">{{ pago.empresa }}</td>
+              <td class="px-4 py-2 tabular-nums">
+                {{ fechaCorta(pago.fecha) }}
+                @if (pago.tipo === 'cheque') {
+                  <span class="block text-on-surface-variant"
+                    >Registrado: {{ fechaCorta(pago.fechaRegistro) }}</span
+                  >
+                }
+              </td>
+              <td class="px-4 py-2 text-right font-mono whitespace-nowrap tabular-nums">
+                {{ importe(pago.monto) }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (visibles().length < encontrados().length) {
+      <button type="button" class="boton mt-4" (click)="mostrarMas()">Mostrar más</button>
+    }
+  } @else {
+    <p class="mt-2">Ningún pago coincide con la búsqueda.</p>
+  }
+}

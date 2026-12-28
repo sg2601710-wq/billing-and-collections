@@ -247,6 +247,23 @@ class ComprobanteTest {
 		assertEquals(Optional.of(EstadoComprobante.PAGADO), recibo.estado(cobros, ABRIL_5));
 	}
 
+	@Test
+	void laDiferenciaDeLaFacturaEsNeta() { // RN-159: $20.000 netos son $24.200 con IVA
+		completar(factura, "1", MARZO_31, "100000", null, MARZO_31);
+		BigDecimal diferencia = factura.diferenciaCon(new BigDecimal("120000"));
+		assertEquals(new BigDecimal("20000"), diferencia);
+		assertEquals(new BigDecimal("24200.00"), Factura.conIva(diferencia));
+		completar(factura, "1", MARZO_31, "115000", null, ABRIL_2);
+		assertEquals(new BigDecimal("5000"), factura.diferenciaCon(new BigDecimal("120000")));
+	}
+
+	@Test
+	void elRedondeoDelReciboNoEsUnaDiferencia() { // RN-163 y RNF-08
+		completar(recibo, "1", MARZO_31, null, "107501.08", MARZO_31);
+		assertEquals(0, recibo.diferenciaCon(new BigDecimal("107501.075")).signum());
+		assertEquals(new BigDecimal("2498.92"), recibo.diferenciaCon(new BigDecimal("110000")));
+	}
+
 	private static Retencion retencion(String nro, String importe) {
 		return new Retencion(nro, new BigDecimal(importe), ABRIL_2);
 	}

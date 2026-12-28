@@ -3,6 +3,7 @@ package com.facturacion.backend.adaptadores.in.web;
 import com.facturacion.backend.dominio.Factura;
 import com.facturacion.backend.dominio.TipoComprobante;
 import com.facturacion.backend.puertos.in.GestionarComprobantes;
+import com.facturacion.backend.puertos.in.GestionarHonorarios;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -30,6 +31,7 @@ class ComprobanteController {
 	private static final String RETENCION = DE_LA_EMPRESA + "/retenciones/{indice}";
 
 	private final GestionarComprobantes comprobantes;
+	private final GestionarHonorarios honorarios;
 
 	@GetMapping("/api/comprobantes")
 	List<ComprobanteResponse> listar() {
@@ -142,5 +144,41 @@ class ComprobanteController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void reasignar(@PathVariable Long empresaId, @PathVariable Long id, @RequestBody ReasignacionRequest destino) {
 		comprobantes.reasignar(empresaId, id, destino.empresaId(), destino.servicioId(), destino.confirmada());
+	}
+
+	/**
+	 * @param honorario el que rige en su mes, sin IVA en las facturas
+	 * @param totalPropuesto el que tendría con ese honorario
+	 * @param conIva la diferencia con IVA; falta en los recibos
+	 */
+	record DiferenciaResponse(ComprobanteResponse comprobante, String honorario, String totalPropuesto, String importe,
+			String conIva, boolean quitada) {
+
+		static DiferenciaResponse de(GestionarHonorarios.Diferencia diferencia) {
+			boolean esFactura = diferencia.registrado().comprobante() instanceof Factura;
+			return new DiferenciaResponse(ComprobanteResponse.de(diferencia.registrado()),
+					HonorariosResponse.texto(diferencia.honorario()),
+					HonorariosResponse.texto(esFactura ? Factura.conIva(diferencia.honorario())
+							: diferencia.registrado().comprobante().getMontoTotal().add(diferencia.importe())),
+					HonorariosResponse.texto(diferencia.importe()),
+					esFactura ? HonorariosResponse.texto(Factura.conIva(diferencia.importe())) : null, diferencia.quitada());
+		}
+	}
+
+	@GetMapping("/api/diferencias-de-honorarios")
+	List<DiferenciaResponse> listarDiferencias() {
+		return honorarios.listarDiferencias().stream().map(DiferenciaResponse::de).toList();
+	}
+
+	@PutMapping(DE_LA_EMPRESA + "/aviso-de-diferencia")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void incluirEnElAviso(@PathVariable Long empresaId, @PathVariable Long id) {
+		comprobantes.avisarDiferencia(empresaId, id, true);
+	}
+
+	@DeleteMapping(DE_LA_EMPRESA + "/aviso-de-diferencia")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void quitarDelAviso(@PathVariable Long empresaId, @PathVariable Long id) {
+		comprobantes.avisarDiferencia(empresaId, id, false);
 	}
 }

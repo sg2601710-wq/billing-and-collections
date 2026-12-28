@@ -43,6 +43,13 @@ export interface DatosDeCheque extends DatosDeCobro {
 
 export type EstadoCheque = 'PENDIENTE_DE_LIQUIDACION' | 'DEPOSITADO' | 'ENTREGADO' | 'RECHAZADO';
 
+export const ESTADOS_DE_CHEQUE: Record<EstadoCheque, string> = {
+  PENDIENTE_DE_LIQUIDACION: 'Pendiente de liquidación',
+  DEPOSITADO: 'Depositado',
+  ENTREGADO: 'Entregado',
+  RECHAZADO: 'Rechazado',
+};
+
 export interface Cheque {
   id: number;
   empresa: string;
@@ -132,6 +139,9 @@ export interface Pago {
   fechaCancelacion: string | null;
   nroCheque: string | null;
   cuitEmisor: string | null;
+  estadoCheque: EstadoCheque | null;
+  /** Si se corrigió la fecha del pago, es la corregida. */
+  fechaRegistro: string;
   /** El comprobante, por ejemplo, es «la factura 6261». */
   aplicaciones: {
     comprobante: string;
@@ -353,6 +363,11 @@ export class CobrosApi {
   /** Se llama al crear el componente. */
   pago(id: Signal<string>): HttpResourceRef<Pago | undefined> {
     return httpResource<Pago>(() => `/api/pagos/${id()}`);
+  }
+
+  /** Se llama al crear el componente, que es dueño del listado. */
+  pagos(): HttpResourceRef<Pago[] | undefined> {
+    return httpResource<Pago[]>(() => '/api/pagos');
   }
 
   async corregirPago(id: number, datos: DatosDePago): Promise<void> {

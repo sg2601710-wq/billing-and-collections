@@ -27,6 +27,7 @@ export class Inicio {
   protected readonly trabajos = this.api.trabajosSinComprobante();
   protected readonly incompletos = this.api.cantidadDeIncompletos();
   protected readonly vencidas = this.api.vencidas();
+  private readonly diferencias = this.api.diferencias();
   protected readonly cheques = inject(CobrosApi).cheques();
   protected readonly respaldo = httpResource<{ problema: string | null }>(() => '/api/respaldo');
   private readonly consultas = [
@@ -35,6 +36,7 @@ export class Inicio {
     this.incompletos,
     this.vencidas,
     this.cheques,
+    this.diferencias,
     this.respaldo,
   ];
 
@@ -51,6 +53,11 @@ export class Inicio {
   );
   protected readonly porCompletar = computed(() =>
     this.incompletos.hasValue() ? this.incompletos.value() : null,
+  );
+  protected readonly conDiferencia = computed(() =>
+    this.diferencias.hasValue()
+      ? this.diferencias.value().filter(({ quitada }) => !quitada).length
+      : 0,
   );
   protected readonly chequesDemorados = computed(() =>
     this.cheques.hasValue() ? this.cheques.value().filter(({ demorado }) => demorado) : [],

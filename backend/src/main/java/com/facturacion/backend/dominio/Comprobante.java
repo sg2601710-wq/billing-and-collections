@@ -39,7 +39,8 @@ public abstract class Comprobante {
 	/** Nota interna, opcional (RF-017). */
 	private String observacion;
 	private boolean constanciaRecibida;
-	private boolean excluidoAvisoDiferencias;
+	/** Entra al aviso cuando se carga un ajuste atrasado que cambia el honorario de su mes. Se puede quitar (RF-030). */
+	private boolean excluidoAvisoDiferencias = true;
 	private BigDecimal diferenciaAceptada = BigDecimal.ZERO;
 	private List<Retencion> retenciones = new ArrayList<>();
 	private List<ArchivoPDF> archivosPDF = new ArrayList<>();
@@ -62,6 +63,9 @@ public abstract class Comprobante {
 
 	/** El neto de una factura, que calcula su total con IVA, o el total de un recibo. */
 	public abstract void cargarMonto(BigDecimal monto);
+
+	/** Lo que falta para llegar al honorario: el neto en una factura o el total en un recibo (RN-159 y RN-163). */
+	public abstract BigDecimal diferenciaCon(BigDecimal honorario);
 
 	/** Carga los importes finales. El neto es solo de las facturas. */
 	protected abstract void cargarMontos(BigDecimal sinIva, BigDecimal total);

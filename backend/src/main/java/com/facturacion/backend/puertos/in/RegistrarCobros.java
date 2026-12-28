@@ -142,6 +142,9 @@ public interface RegistrarCobros {
 
 	DetalleDePago detallarPago(Long pagoId);
 
+	/** Los de todas las empresas por id, ordenados por fecha de pago (RF-021). */
+	Map<Long, DetalleDePago> listarPagos();
+
 	/**
 	 * Según el medio de pago, algunos datos no se usan.
 	 *

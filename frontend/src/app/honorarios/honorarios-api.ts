@@ -73,14 +73,17 @@ export class HonorariosApi {
     );
   }
 
+  /** Devuelve cuántos comprobantes ya generados quedaron con otro importe. Una corrección no avisa. */
   async guardar(
     url: string,
     corregido: Honorario | undefined,
     datos: DatosDeHonorario,
-  ): Promise<void> {
-    await firstValueFrom(
-      corregido ? this.http.put(`${url}/${mes(corregido)}`, datos) : this.http.post(url, datos),
-    );
+  ): Promise<number> {
+    if (corregido) {
+      await firstValueFrom(this.http.put(`${url}/${mes(corregido)}`, datos));
+      return 0;
+    }
+    return firstValueFrom(this.http.post<number>(url, datos));
   }
 
   async eliminar(url: string, honorario: Honorario): Promise<void> {

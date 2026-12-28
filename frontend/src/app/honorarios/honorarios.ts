@@ -36,6 +36,8 @@ export class Honorarios {
   /** «de la factura» o «del recibo». */
   protected readonly delTipo = delTipo;
   protected readonly aviso = signal('');
+  /** Comprobantes ya generados que el último ajuste dejó con otro importe. */
+  protected readonly conDiferencia = signal(0);
   /** Formulario abierto. Sin honorario, es para cargar uno. */
   protected readonly enEdicion = signal<{ tipo: TipoComprobante; honorario?: Honorario } | null>(
     null,
@@ -64,8 +66,9 @@ export class Honorarios {
     this.aEliminar.set({ tipo, honorario });
   }
 
-  protected actualizar(aviso: string): void {
+  protected actualizar(aviso: string, conDiferencia = 0): void {
     this.aviso.set(aviso);
+    this.conDiferencia.set(conDiferencia);
     this.historial.reload();
   }
 

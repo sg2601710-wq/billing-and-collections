@@ -12,6 +12,14 @@
   @if (aviso()) {
     <p class="mt-4 rounded-sm bg-success-container px-4 py-3 text-on-success-container">
       {{ aviso() }}
+      @if (conDiferencia()) {
+        {{
+          conDiferencia() === 1
+            ? 'Hay 1 comprobante ya generado con otro importe.'
+            : 'Hay ' + conDiferencia() + ' comprobantes ya generados con otro importe.'
+        }}
+        <a routerLink="/diferencias" class="font-semibold underline">Revisar diferencias</a>
+      }
     </p>
   }
 </div>
@@ -58,6 +66,12 @@
       <p id="error-proximo" role="alert" class="mt-1 text-error">{{ errorDeAjuste() }}</p>
     }
   </form>
+
+  <p class="mt-4">
+    <a routerLink="/diferencias" class="font-semibold text-primary underline"
+      >Revisar diferencias con lo ya generado</a
+    >
+  </p>
 
   @for (seccion of historial.value().historiales; track seccion.tipoComprobante) {
     <section class="mt-6" [attr.aria-labelledby]="'titulo-' + seccion.tipoComprobante">
@@ -168,7 +182,7 @@
     [tipo]="edicion.tipo"
     [honorario]="edicion.honorario"
     [proximoAjuste]="historial.hasValue() ? historial.value().proximoAjuste : null"
-    (guardado)="actualizar('Se guardó el honorario.')"
+    (guardado)="actualizar('Se guardó el honorario.', $event)"
     (cerrado)="enEdicion.set(null)"
   />
 }

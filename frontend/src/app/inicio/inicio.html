@@ -79,6 +79,17 @@
   </ul>
 </section>
 
+@if (conDiferencia()) {
+  <p class="mt-6 rounded-sm bg-warning-container px-4 py-3 text-on-warning-container">
+    {{
+      conDiferencia() === 1
+        ? 'Hay 1 comprobante generado antes de un ajuste de honorario.'
+        : 'Hay ' + conDiferencia() + ' comprobantes generados antes de un ajuste de honorario.'
+    }}
+    <a routerLink="/diferencias" class="font-semibold underline">Revisar diferencias</a>
+  </p>
+}
+
 <section class="mt-8" aria-labelledby="titulo-vencida">
   <h2 id="titulo-vencida" class="text-xl font-semibold">Deuda vencida</h2>
   @if (vencidas.hasValue()) {

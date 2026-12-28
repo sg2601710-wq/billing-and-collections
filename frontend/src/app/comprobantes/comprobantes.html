@@ -28,7 +28,7 @@
     </p>
   </div>
 } @else {
-  <search class="mt-6 flex items-end gap-4">
+  <search class="mt-6 flex flex-wrap items-end gap-4">
     <div class="w-full max-w-md">
       <label for="busqueda" class="font-semibold">Buscar por empresa, número o ambos</label>
       <input
@@ -42,17 +42,6 @@
       />
     </div>
     <div>
-      <label for="emitido" class="font-semibold">Emisión</label>
-      <input
-        #emitido
-        id="emitido"
-        type="date"
-        class="campo mt-1 block"
-        [value]="emision()"
-        (input)="emision.set(emitido.value)"
-      />
-    </div>
-    <div>
       <label for="mostrar" class="font-semibold">Mostrar</label>
       <select #filtro id="mostrar" class="campo mt-1 block" (change)="vista.set(filtro.value)">
         <option value="incompletos" [selected]="vista() === 'incompletos'">
@@ -62,10 +51,16 @@
         <option value="todos" [selected]="vista() === 'todos'">Todos</option>
       </select>
     </div>
+    <app-filtro-de-fechas
+      nombre="emision"
+      etiqueta="Fecha"
+      [conPeriodo]="true"
+      [(rango)]="fechas"
+    />
   </search>
 
   <p role="status" class="mt-4 text-on-surface-variant">
-    {{ visibles().length }} de {{ todos().length }}
+    {{ encontrados().length }} de {{ todos().length }}
     {{ todos().length === 1 ? 'comprobante' : 'comprobantes' }}
   </p>
 
@@ -212,12 +207,30 @@
         </tbody>
       </table>
     </div>
-  } @else if (busqueda().trim() || emision()) {
-    <p class="mt-2">Ningún comprobante coincide con la búsqueda.</p>
-  } @else {
+  } @else if (enOtraVista()) {
     <p class="mt-2">
-      No hay comprobantes pendientes de {{ vista() === 'sinCobrar' ? 'cobro' : 'completar' }}.
+      {{
+        vista() === 'sinCobrar'
+          ? 'Ninguno está pendiente de cobro.'
+          : 'Ninguno está pendiente de completar.'
+      }}
+      <button
+        type="button"
+        class="cursor-pointer font-semibold text-primary underline"
+        (click)="vista.set('todos')"
+      >
+        {{
+          enOtraVista() === 1
+            ? 'Ver el que ya no está pendiente'
+            : 'Ver los ' + enOtraVista() + ' que ya no están pendientes'
+        }}
+      </button>
     </p>
+  } @else {
+    <p class="mt-2">Ningún comprobante coincide con la búsqueda.</p>
+  }
+  @if (visibles().length < encontrados().length) {
+    <button type="button" class="boton mt-4" (click)="mostrarMas()">Mostrar más</button>
   }
 }
 
