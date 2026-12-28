@@ -149,7 +149,7 @@
     [empresaId]="empresaId()"
     [empresaEventual]="empresa()!.esEventual"
     [servicio]="servicio === 'nuevo' ? undefined : servicio"
-    (guardado)="actualizar('Se guardó «' + $event.nombre + '».')"
+    (guardado)="servicioGuardado($event)"
     (cerrado)="enEdicion.set(null)"
   />
 }

@@ -24,8 +24,8 @@ public interface GenerarComprobantes {
 	 */
 	List<Pendiente> pendientes();
 
-	/** Genera todos los pedidos o, si alguno no se puede, ninguno. */
-	void generar(List<Pedido> pedidos);
+	/** Cada uno es una transacción, así que si uno falla se conservan los ya generados (RNF-07). */
+	void generar(Pedido pedido);
 
 	/** Deja de recordar los comprobantes pendientes de ese mes del servicio, que se pueden restaurar. */
 	void quitarRecordatorio(Long servicioId, YearMonth periodo);

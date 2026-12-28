@@ -22,6 +22,10 @@ interface Cambios {
   monto?: string;
 }
 
+function idDe({ servicioId, tipo, periodo }: Pick<Pendiente, 'servicioId' | 'tipo' | 'periodo'>) {
+  return `${servicioId}-${tipo}-${periodo}`;
+}
+
 @Component({
   selector: 'app-generar-comprobantes',
   imports: [HonorarioDialogo, RouterLink],
@@ -58,7 +62,7 @@ export class GenerarComprobantes {
     this.todos()
       .filter((pendiente) => !pendiente.sinRecordatorio)
       .map((pendiente) => {
-        const id = `${pendiente.servicioId}-${pendiente.tipo}-${pendiente.periodo}`;
+        const id = idDe(pendiente);
         const cambios = this.cambios()[id] ?? {};
         const bloqueado = pendiente.ajustePendiente && !cambios.mantener;
         const monto = cambios.monto ?? (pendiente.monto ? numero(pendiente.monto) : '');
@@ -183,7 +187,7 @@ export class GenerarComprobantes {
     }
     this.generando.set(true);
     try {
-      await this.api.generar(
+      const rechazados = await this.api.generar(
         elegidas.map(({ pendiente, fechaEmision, monto, mantiene }) => ({
           servicioId: pendiente.servicioId,
           tipo: pendiente.tipo,
@@ -193,22 +197,26 @@ export class GenerarComprobantes {
           mantenerHonorario: mantiene,
         })),
       );
-      this.seGenero.set(true);
-      this.aviso.set(
-        elegidas.length === 1
-          ? 'Se generó 1 comprobante.'
-          : `Se generaron ${elegidas.length} comprobantes.`,
-      );
+      const generados = elegidas.length - rechazados.length;
+      if (generados) {
+        this.seGenero.set(true);
+        this.aviso.set(
+          generados === 1 ? 'Se generó 1 comprobante.' : `Se generaron ${generados} comprobantes.`,
+        );
+      }
+      this.error.set(rechazados.map(({ motivo }) => motivo).join('\n'));
+      const quedaron = new Set(rechazados.map(({ pedido }) => idDe(pedido)));
       this.cambios.update((todos) => {
         const quedan = { ...todos };
-        elegidas.forEach(({ id }) => delete quedan[id]);
+        elegidas.filter(({ id }) => !quedaron.has(id)).forEach(({ id }) => delete quedan[id]);
         return quedan;
       });
-      this.pendientes.reload();
       scrollTo({ top: 0 });
     } catch (error) {
       this.error.set(mensajeDeError(error));
     } finally {
+      // También si se cortó a mitad de camino, porque algunos se pudieron generar.
+      this.pendientes.reload();
       this.generando.set(false);
     }
   }

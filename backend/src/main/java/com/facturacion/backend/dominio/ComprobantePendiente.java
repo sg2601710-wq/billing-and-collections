@@ -15,4 +15,12 @@ import java.time.YearMonth;
  */
 public record ComprobantePendiente(TipoComprobante tipo, YearMonth periodo, BigDecimal monto, boolean montoEditable,
 		LocalDate fechaPropuesta, boolean plazoVencido, boolean ajustePendiente, boolean sinRecordatorio) {
+
+	/** Con el que se generaría. Null si no hay honorario. */
+	public BigDecimal total() {
+		if (monto == null) {
+			return null;
+		}
+		return tipo == TipoComprobante.FACTURA ? Factura.conIva(monto) : Comprobante.aCentavos(monto);
+	}
 }

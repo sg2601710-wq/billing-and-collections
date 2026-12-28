@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -89,6 +90,22 @@ public class Servicio {
 	public boolean sigueVigente() {
 		return !esEventual && (vigencias.isEmpty()
 				|| vigencias.stream().anyMatch(vigencia -> vigencia.getPeriodoHasta() == null));
+	}
+
+	/** Los de un tipo que ya terminó, posteriores a su último mes. Se conservan, pero hay que avisarlo (RF-002). */
+	public List<Comprobante> comprobantesPosteriores() {
+		List<Comprobante> posteriores = new ArrayList<>();
+		for (TipoComprobante tipo : TipoComprobante.values()) {
+			List<YearMonth> ultimos = vigencias.stream().filter(vigencia -> vigencia.getTipoComprobante() == tipo)
+					.map(VigenciaServicio::getPeriodoHasta).toList();
+			if (ultimos.isEmpty() || ultimos.contains(null)) {
+				continue;
+			}
+			YearMonth ultimo = Collections.max(ultimos);
+			comprobantes.stream().filter(comprobante -> comprobante.tipo() == tipo && comprobante.getPeriodo() != null
+					&& comprobante.getPeriodo().isAfter(ultimo)).forEach(posteriores::add);
+		}
+		return posteriores;
 	}
 
 	/** Puede ser una fecha pasada, si el ajuste está atrasado, pero no un mes que ya cubre un honorario cargado. */
@@ -319,12 +336,11 @@ public class Servicio {
 	 */
 	public Comprobante generar(TipoComprobante tipo, YearMonth mes, LocalDate fechaEmision, BigDecimal monto,
 			boolean mantenerHonorario, LocalDate hoy) {
-		ComprobantePendiente pendiente = pendientesDeGenerar(hoy).stream()
-				.filter(candidato -> candidato.tipo() == tipo && candidato.periodo().equals(mes)).findFirst()
-				.orElseThrow(() -> new ReglaDeNegocioException(
-						"Uno de los comprobantes elegidos de «" + nombre + "» ya no está pendiente. Actualizá el listado."));
 		String cual = (tipo == TipoComprobante.FACTURA ? "La factura" : "El recibo") + " de " + Fechas.enPalabras(mes)
 				+ " de «" + nombre + "»";
+		ComprobantePendiente pendiente = pendientesDeGenerar(hoy).stream()
+				.filter(candidato -> candidato.tipo() == tipo && candidato.periodo().equals(mes)).findFirst()
+				.orElseThrow(() -> new ReglaDeNegocioException(cual + " ya no está pendiente de generar."));
 		if (pendiente.ajustePendiente() && !mantenerHonorario) {
 			throw new ReglaDeNegocioException(
 					cual + " tiene un ajuste pendiente. Cargá el honorario nuevo o elegí mantener el actual.");
@@ -337,7 +353,7 @@ public class Servicio {
 			throw new ReglaDeNegocioException(cual + " tiene que tener un importe mayor que cero.");
 		}
 		if (!pendiente.montoEditable() && !mismoMonto(monto, pendiente.monto())) {
-			throw new ReglaDeNegocioException(cual + " cambió de importe. Actualizá el listado y revisalo.");
+			throw new ReglaDeNegocioException(cual + " cambió de importe. Revisalo y volvé a generar.");
 		}
 		Comprobante comprobante = Comprobante.nuevo(tipo);
 		comprobante.setPeriodo(mes);

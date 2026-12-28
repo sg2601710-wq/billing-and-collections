@@ -36,6 +36,12 @@ export interface Servicio extends DatosDeServicio {
   ejemplos: { tipoComprobante: 'FACTURA' | 'RECIBO'; descripcion: string }[];
   /** Cada trabajo eventual lleva un solo comprobante. */
   tieneComprobanteEventual: boolean;
+  /** Generados para un mes posterior al último que se factura. */
+  comprobantesPosteriores: {
+    tipo: 'FACTURA' | 'RECIBO';
+    nro: string | null;
+    periodo: string;
+  }[];
 }
 
 export function urlDeServicios(empresaId: string): string {

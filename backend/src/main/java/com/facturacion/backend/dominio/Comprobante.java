@@ -1,6 +1,7 @@
 package com.facturacion.backend.dominio;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
@@ -29,6 +30,15 @@ public abstract class Comprobante {
 	private List<Retencion> retenciones = new ArrayList<>();
 	private List<ArchivoPDF> archivosPDF = new ArrayList<>();
 	private List<EnvioPDF> enviosPDF = new ArrayList<>();
+
+	/** Solo el total final se redondea, con la mitad hacia arriba (RNF-08). */
+	static BigDecimal aCentavos(BigDecimal importe) {
+		return importe.setScale(2, RoundingMode.HALF_UP);
+	}
+
+	public void setMontoTotal(BigDecimal montoTotal) {
+		this.montoTotal = montoTotal == null ? null : aCentavos(montoTotal);
+	}
 
 	static Comprobante nuevo(TipoComprobante tipo) {
 		return tipo == TipoComprobante.FACTURA ? new Factura() : new Recibo();

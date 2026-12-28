@@ -39,15 +39,10 @@ class GeneracionService implements GenerarComprobantes {
 	}
 
 	@Override
-	public void generar(List<Pedido> pedidos) {
-		LocalDate hoy = LocalDate.now();
-		for (Pedido pedido : pedidos) {
-			// Se busca de nuevo en cada pedido para que tenga en cuenta los que se acaban de generar.
-			Servicio servicio = buscar(pedido.servicioId());
-			Comprobante comprobante = servicio.generar(pedido.tipo(), pedido.periodo(), pedido.fechaEmision(),
-					pedido.monto(), pedido.mantenerHonorario(), hoy);
-			comprobantes.guardar(pedido.servicioId(), comprobante);
-		}
+	public void generar(Pedido pedido) {
+		Comprobante comprobante = buscar(pedido.servicioId()).generar(pedido.tipo(), pedido.periodo(),
+				pedido.fechaEmision(), pedido.monto(), pedido.mantenerHonorario(), LocalDate.now());
+		comprobantes.guardar(pedido.servicioId(), comprobante);
 	}
 
 	@Override

@@ -14,7 +14,8 @@ export interface Pendiente {
   periodo: string;
   /** Neto de la factura o total del recibo. Falta si no hay honorario para ese mes. */
   monto: string | null;
-  totalConIva: string | null;
+  /** Con IVA en las facturas y redondeado a centavos. */
+  total: string | null;
   /** El primer mes facturable puede haber sido incompleto. */
   montoEditable: boolean;
   fechaPropuesta: string;
@@ -108,9 +109,11 @@ export class ComprobantesApi {
     await firstValueFrom(this.http.delete(url(comprobante)));
   }
 
-  /** Genera todos o, si alguno no se puede, ninguno. */
-  async generar(pedidos: Pedido[]): Promise<void> {
-    await firstValueFrom(this.http.post('/api/comprobantes', pedidos));
+  /** Genera los que se puedan y devuelve los demás, con el motivo. */
+  generar(pedidos: Pedido[]): Promise<{ pedido: Pedido; motivo: string }[]> {
+    return firstValueFrom(
+      this.http.post<{ pedido: Pedido; motivo: string }[]>('/api/comprobantes', pedidos),
+    );
   }
 
   /** Quita o restaura el recordatorio de todo el mes del servicio, tanto de la factura como del recibo. */

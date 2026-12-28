@@ -4,7 +4,7 @@ import { ComprobanteDialogo } from '../comprobantes/comprobante-dialogo';
 import { Comprobante } from '../comprobantes/comprobantes-api';
 import { ConfirmarEliminacion } from '../confirmar-eliminacion';
 import { EmpresasApi } from '../empresas/empresas-api';
-import { hoy, meses } from '../formato';
+import { hoy, mes, meses } from '../formato';
 import { mensajeDeError } from '../mensaje-de-error';
 import { ServicioDialogo } from './servicio-dialogo';
 import { Servicio, ServiciosApi } from './servicios-api';
@@ -83,6 +83,19 @@ export class Servicios {
       faltantes.length
         ? `${generado} Falta: ${new Intl.ListFormat('es').format(faltantes)}. Podés completar los datos en «Comprobantes».`
         : `${generado} Está completo.`,
+    );
+  }
+
+  protected servicioGuardado({ nombre, comprobantesPosteriores }: Servicio): void {
+    const posteriores = comprobantesPosteriores.map(
+      ({ tipo, nro, periodo }) =>
+        `${tipo === 'FACTURA' ? 'la factura' : 'el recibo'}${nro ? ' ' + nro : ''} de ${mes(periodo)}`,
+    );
+    this.actualizar(
+      `Se guardó «${nombre}».` +
+        (posteriores.length
+          ? ` Tiene comprobantes posteriores a su último mes: ${new Intl.ListFormat('es').format(posteriores)}. Se conservan: si no corresponden, eliminalos en «Comprobantes».`
+          : ''),
     );
   }
 

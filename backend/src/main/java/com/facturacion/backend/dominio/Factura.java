@@ -12,9 +12,9 @@ public class Factura extends Comprobante {
 
 	private BigDecimal montoSinIva;
 
-	/** Sin redondear (RN-049 y RN-156). */
+	/** El neto queda exacto y el total se redondea a centavos (RN-156 y RNF-08). */
 	public static BigDecimal conIva(BigDecimal neto) {
-		return neto.multiply(UNO_MAS_IVA);
+		return aCentavos(neto.multiply(UNO_MAS_IVA));
 	}
 
 	@Override

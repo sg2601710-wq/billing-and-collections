@@ -1,7 +1,10 @@
 package com.facturacion.backend.adaptadores.in.web;
 
+import com.facturacion.backend.dominio.ReglaDeNegocioException;
 import com.facturacion.backend.puertos.in.GenerarComprobantes;
+import com.facturacion.backend.puertos.in.NoEncontradoException;
 import java.time.YearMonth;
+import java.util.ArrayList;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -27,10 +30,21 @@ class GeneracionController {
 		return generacion.pendientes().stream().map(PendienteResponse::de).toList();
 	}
 
+	record Rechazado(GenerarComprobantes.Pedido pedido, String motivo) {
+	}
+
+	/** Genera los que se puedan y devuelve los demás. */
 	@PostMapping
-	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void generar(@RequestBody List<GenerarComprobantes.Pedido> pedidos) {
-		generacion.generar(pedidos);
+	List<Rechazado> generar(@RequestBody List<GenerarComprobantes.Pedido> pedidos) {
+		List<Rechazado> rechazados = new ArrayList<>();
+		for (GenerarComprobantes.Pedido pedido : pedidos) {
+			try {
+				generacion.generar(pedido);
+			} catch (ReglaDeNegocioException | NoEncontradoException error) {
+				rechazados.add(new Rechazado(pedido, error.getMessage()));
+			}
+		}
+		return rechazados;
 	}
 
 	@DeleteMapping("/pendientes/{servicioId}/{periodo}/recordatorio")

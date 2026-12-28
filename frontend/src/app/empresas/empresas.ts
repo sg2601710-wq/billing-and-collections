@@ -23,13 +23,16 @@ export class Empresas {
   );
 
   protected readonly busqueda = signal('');
+  /** Les falta el CUIT (RF-003). */
+  protected readonly soloIncompletas = signal(false);
   protected readonly visibles = computed(() => {
     const texto = sinTildes(this.busqueda().trim());
     const numeros = texto.replaceAll('-', '');
     return this.todas().filter(
       (empresa) =>
-        sinTildes(empresa.nombre).includes(texto) ||
-        (/^\d+$/.test(numeros) && empresa.cuit?.replaceAll('-', '').includes(numeros)),
+        (!this.soloIncompletas() || !empresa.cuit) &&
+        (sinTildes(empresa.nombre).includes(texto) ||
+          (/^\d+$/.test(numeros) && empresa.cuit?.replaceAll('-', '').includes(numeros))),
     );
   });
 

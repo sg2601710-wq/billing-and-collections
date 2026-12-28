@@ -39,6 +39,16 @@
       [value]="busqueda()"
       (input)="busqueda.set(campo.value)"
     />
+    <label class="mt-2 flex min-h-10 w-fit cursor-pointer items-center gap-3">
+      <input
+        #incompletas
+        type="checkbox"
+        class="size-5 accent-primary"
+        [checked]="soloIncompletas()"
+        (change)="soloIncompletas.set(incompletas.checked)"
+      />
+      Mostrar solo las incompletas (sin CUIT)
+    </label>
   </search>
 
   <p role="status" class="mt-4 text-on-surface-variant">
@@ -116,8 +126,12 @@
         </tbody>
       </table>
     </div>
+  } @else if (!busqueda().trim()) {
+    <p class="mt-2">No hay empresas incompletas.</p>
   } @else {
-    <p class="mt-2">Ninguna empresa coincide con «{{ busqueda() }}».</p>
+    <p class="mt-2">
+      Ninguna empresa {{ soloIncompletas() ? 'incompleta ' : '' }}coincide con «{{ busqueda() }}».
+    </p>
   }
 }
 
