@@ -6,6 +6,8 @@ import org.springframework.data.jpa.repository.Query;
 
 interface PagoSpringData extends JpaRepository<PagoEntity, Long> {
 
+	List<PagoEntity> findAllByOrderByFechaPago();
+
 	List<PagoEntity> findByEmpresaIdOrderByFechaPago(Long empresaId);
 
 	@Query("""

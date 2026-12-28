@@ -25,4 +25,33 @@ public class Transferencia extends Pago {
 		this.bancoDestino = bancoDestino;
 		this.tipoCuenta = tipoCuenta;
 	}
+
+	/** Lo que no se aplica queda como anticipo de la empresa (RN-025). */
+	public static Transferencia recibir(Empresa empresa, LocalDate fecha, BigDecimal monto,
+			List<Acreditacion> acreditaciones, LocalDate hoy, String nroOperacion, Banco bancoOrigen, Banco bancoDestino,
+			TipoCuenta tipoCuenta) {
+		verificarRecibido(fecha, monto, acreditaciones, hoy);
+		if (nroOperacion == null || nroOperacion.isBlank()) {
+			throw new ReglaDeNegocioException("Ingresá el número de operación.");
+		}
+		if (bancoOrigen == null || bancoDestino == null) {
+			throw new ReglaDeNegocioException("Elegí el banco de origen y el de destino.");
+		}
+		if (tipoCuenta == null) {
+			throw new ReglaDeNegocioException("Elegí el tipo de cuenta de destino.");
+		}
+		return new Transferencia(empresa, fecha, monto, hoy, BigDecimal.ZERO, acreditaciones, nroOperacion.strip(),
+				bancoOrigen, bancoDestino, tipoCuenta);
+	}
+
+	@Override
+	public boolean estaVigente() {
+		return fechaCancelacion == null;
+	}
+
+	/** Mismo banco de origen y número que otra vigente. Una cancelada no cuenta (RF-016). */
+	public boolean seRepiteCon(Transferencia otra) {
+		return otra.estaVigente() && bancoOrigen.esElMismoQue(otra.bancoOrigen)
+				&& nroOperacion.equalsIgnoreCase(otra.nroOperacion);
+	}
 }

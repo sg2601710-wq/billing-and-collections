@@ -42,6 +42,11 @@ class PagoRepositoryJpa implements PagoRepository {
 	}
 
 	@Override
+	public Map<Long, Pago> listar() {
+		return aDominio(pagos.findAllByOrderByFechaPago());
+	}
+
+	@Override
 	public Map<Long, Pago> listar(Long empresaId) {
 		return aDominio(pagos.findByEmpresaIdOrderByFechaPago(empresaId));
 	}

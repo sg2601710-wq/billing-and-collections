@@ -1,0 +1,131 @@
+<h1 class="text-[1.75rem]/[2.125rem] font-bold tracking-tight">Cheques</h1>
+
+<div role="status">
+  @if (aviso()) {
+    <p class="mt-4 rounded-sm bg-success-container px-4 py-3 text-on-success-container">
+      {{ aviso() }}
+    </p>
+  }
+</div>
+
+@if (listado.error()) {
+  <div role="alert" class="mensaje-error mt-4 flex items-center justify-between gap-4">
+    <p>{{ errorDeCarga() }}</p>
+    <button type="button" class="boton shrink-0" (click)="listado.reload()">
+      Volver a intentar
+    </button>
+  </div>
+} @else if (!listado.hasValue()) {
+  <p role="status" class="mt-6">Cargando cheques…</p>
+} @else if (todos().length === 0) {
+  <div class="mt-6 border border-outline-variant bg-surface-lowest p-6">
+    <h2 class="text-xl font-semibold">Todavía no hay cheques</h2>
+    <p class="mt-1">Se registran con «Cobrar», desde Comprobantes o Empresas.</p>
+  </div>
+} @else {
+  <div class="mt-6 w-fit">
+    <label for="estado" class="font-semibold">Mostrar</label>
+    <select #filtro id="estado" class="campo mt-1 block" (change)="estado.set(filtro.value)">
+      <option value="">Todos</option>
+      @for (opcion of estados; track opcion[0]) {
+        <option [value]="opcion[0]">{{ opcion[1] }}</option>
+      }
+    </select>
+  </div>
+
+  <p role="status" class="mt-4 text-on-surface-variant">
+    {{ visibles().length }} de {{ todos().length }}
+    {{ todos().length === 1 ? 'cheque' : 'cheques' }}
+  </p>
+
+  @if (visibles().length) {
+    <div class="mt-2 rounded-sm border border-outline-variant bg-surface-lowest">
+      <table class="w-full text-left">
+        <caption class="sr-only">
+          Cheques recibidos, por fecha de cobro
+        </caption>
+        <thead class="bg-surface-low">
+          <tr class="border-b border-outline-variant">
+            <th scope="col" class="px-4 py-2 font-semibold">Cheque</th>
+            <th scope="col" class="px-4 py-2 font-semibold">Entregado por</th>
+            <th scope="col" class="px-4 py-2 font-semibold">Estado</th>
+            <th scope="col" class="px-4 py-2 text-right font-semibold">Importe</th>
+            <th scope="col" class="w-px px-4 py-2 font-semibold">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (cheque of visibles(); track cheque.id) {
+            <tr
+              class="border-b border-outline-variant align-top transition-colors duration-[120ms] last:border-b-0 hover:bg-surface-low"
+            >
+              <th scope="row" class="px-4 py-2 font-normal wrap-anywhere">
+                <span class="block font-semibold">{{ cheque.nroCheque }}</span>
+                <span class="block">{{ cheque.banco }}</span>
+                <span class="block">Se cobra el {{ fechaCorta(cheque.fechaDeCobro) }}</span>
+              </th>
+              <td class="px-4 py-2 wrap-anywhere">
+                <span class="block font-semibold">{{ cheque.empresa }}</span>
+                Emisor:
+                <span class="font-mono whitespace-nowrap tabular-nums">{{
+                  cheque.cuitEmisor
+                }}</span>
+              </td>
+              <td class="px-4 py-2 wrap-anywhere">
+                <span
+                  class="insignia"
+                  [class]="
+                    cheque.estado === 'RECHAZADO'
+                      ? 'bg-error-container text-on-error-container'
+                      : cheque.estado === 'PENDIENTE_DE_LIQUIDACION'
+                        ? 'bg-warning-container text-on-warning-container'
+                        : 'bg-surface-high'
+                  "
+                  >{{ nombreDelEstado[cheque.estado] }}</span
+                >
+                @if (cheque.estado === 'RECHAZADO') {
+                  <span class="block">El {{ fechaCorta(cheque.fechaRechazo!) }}</span>
+                  @if (cheque.destinatario) {
+                    <span class="block">Devuelto a {{ cheque.destinatario }}</span>
+                  }
+                } @else if (cheque.destinatario) {
+                  <span class="block">A {{ cheque.destinatario }}: {{ cheque.motivoEntrega }}</span>
+                } @else if (cheque.bancoDestino) {
+                  <span class="block">En {{ cheque.bancoDestino }}</span>
+                }
+              </td>
+              <td class="px-4 py-2 text-right font-mono whitespace-nowrap tabular-nums">
+                {{ importe(cheque.monto) }}
+              </td>
+              <td class="px-4 py-2">
+                <div class="flex flex-col gap-2">
+                  @for (opcion of acciones(cheque); track opcion.accion) {
+                    <button
+                      type="button"
+                      class="boton whitespace-nowrap"
+                      [class.text-error]="opcion.accion === 'rechazar'"
+                      [attr.aria-label]="opcion.texto + ': cheque ' + cheque.nroCheque"
+                      (click)="abrir(cheque, opcion.accion)"
+                    >
+                      {{ opcion.texto }}
+                    </button>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <p class="mt-2">No hay cheques en ese estado.</p>
+  }
+}
+
+@if (enCurso(); as actual) {
+  <app-cheque-dialogo
+    [cheque]="actual.cheque"
+    [accion]="actual.accion"
+    (guardado)="guardado($event)"
+    (cerrado)="enCurso.set(null)"
+  />
+}

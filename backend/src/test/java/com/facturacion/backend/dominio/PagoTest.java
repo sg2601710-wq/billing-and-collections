@@ -1,14 +1,20 @@
 package com.facturacion.backend.dominio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 class PagoTest {
+
+	private static final LocalDate MARZO_31 = LocalDate.of(2026, 3, 31);
 
 	@Test
 	void admiteDistribuirTodoElMonto() {
@@ -18,6 +24,122 @@ class PagoTest {
 	@Test
 	void rechazaAplicarYDescartarMasDeLoRecibido() {
 		assertThrows(IllegalArgumentException.class, () -> efectivo("100.00", "10.01", "60.00", "30.00"));
+	}
+
+	@Test
+	void elEfectivoSinAplicarQuedaDisponible() { // RN-025 y RF-022
+		Efectivo cobro = recibir("120000", "100000", MARZO_31);
+		assertEquals(new BigDecimal("120000"), cobro.getMonto());
+		assertEquals(1, cobro.getAcreditaciones().size());
+	}
+
+	@Test
+	void rechazaUnEfectivoMalCargado() { // RF-022
+		assertThrows(ReglaDeNegocioException.class, () -> recibir("99999.99", "100000", MARZO_31));
+		assertThrows(ReglaDeNegocioException.class, () -> recibir("0", "0", MARZO_31));
+		assertThrows(ReglaDeNegocioException.class, () -> recibir("100.001", "100", MARZO_31));
+		assertThrows(ReglaDeNegocioException.class, () -> recibir("100", "100", MARZO_31.plusDays(1)));
+	}
+
+	@Test
+	void bloqueaLaTransferenciaRepetidaSalvoQueEsteCancelada() { // RF-016
+		Transferencia primera = transferencia("123", "Macro", "150000");
+		assertTrue(transferencia(" 123 ", "MACRO", "10").seRepiteCon(primera));
+		assertFalse(transferencia("124", "Macro", "150000").seRepiteCon(primera));
+		assertFalse(transferencia("123", "Nación", "150000").seRepiteCon(primera));
+		primera.setFechaCancelacion(MARZO_31);
+		assertFalse(transferencia("123", "Macro", "150000").seRepiteCon(primera));
+	}
+
+	@Test
+	void cubreLosSaldosEnOrden() { // RN-020, RN-021 y RN-025
+		assertEquals(importes("100000", "50000"), proponer("150000", "100000", "50000"));
+		assertEquals(importes("100000", "20000", "0"), proponer("120000", "100000", "50000", "10000"));
+		assertEquals(importes("100000"), proponer("120000", "100000"));
+		assertEquals(importes("0"), proponer("-1", "100000"));
+	}
+
+	@Test
+	void empiezaPorLaEmisionMasAntigua() { // RF-016
+		Comprobante recibo = comprobante(new Recibo(), "1", 10);
+		Comprobante facturaMayor = comprobante(new Factura(), "1000", 10);
+		Comprobante facturaMenor = comprobante(new Factura(), "999", 10);
+		Comprobante antigua = comprobante(new Factura(), "2000", 9);
+		assertEquals(List.of(antigua, facturaMenor, facturaMayor, recibo),
+				Stream.of(recibo, facturaMayor, facturaMenor, antigua).sorted(Comprobante.PRIORIDAD_DE_COBRO).toList());
+	}
+
+	private static Comprobante comprobante(Comprobante comprobante, String nro, int dia) {
+		comprobante.setNro(nro);
+		comprobante.setFechaEmision(LocalDate.of(2026, 3, dia));
+		return comprobante;
+	}
+
+	private static List<BigDecimal> proponer(String monto, String... saldos) {
+		return Pago.proponerReparto(new BigDecimal(monto), importes(saldos));
+	}
+
+	private static List<BigDecimal> importes(String... importes) {
+		return Stream.of(importes).map(BigDecimal::new).toList();
+	}
+
+	@Test
+	void elChequePuedeSerDeUnTerceroYCobrarseDespues() { // RN-030 y RN-060
+		Cheque cheque = cheque();
+		assertEquals("20-12345678-3", cheque.getCuitEmisor());
+		assertEquals(MARZO_31.plusDays(10), cheque.getFechaPago());
+		assertTrue(cheque.estaVigente());
+	}
+
+	@Test
+	void elRechazoDejaDeContarUnaSolaVez() { // RN-029
+		Cheque cheque = cheque();
+		cheque.entregar("Proveedor", "Pago de insumos");
+		cheque.rechazar(MARZO_31);
+		assertFalse(cheque.estaVigente());
+		assertNull(cheque.getDestinatario());
+		assertEquals(1, cheque.getAcreditaciones().size());
+		assertThrows(ReglaDeNegocioException.class, () -> cheque.rechazar(MARZO_31));
+		cheque.devolver("Empresa");
+		assertEquals(EstadoCheque.RECHAZADO, cheque.getEstadoCheque());
+	}
+
+	@Test
+	void alQuitarElRechazoVuelveDondeEstaba() { // RF-019
+		Cheque cheque = cheque();
+		cheque.depositar(new Banco("Macro"));
+		cheque.rechazar(MARZO_31);
+		Cheque corregido = cheque.sinRechazo(List.of());
+		assertTrue(corregido.estaVigente());
+		assertEquals(EstadoCheque.DEPOSITADO, corregido.getEstadoCheque());
+		assertNull(corregido.getFechaRechazo());
+	}
+
+	@Test
+	void deshacerLaEntregaQuitaElDestinatario() { // RF-019
+		Cheque cheque = cheque();
+		cheque.entregar("Proveedor", "Pago de insumos");
+		assertThrows(ReglaDeNegocioException.class, () -> cheque.depositar(new Banco("Macro")));
+		cheque.volverAPendiente();
+		assertNull(cheque.getDestinatario());
+		assertNull(cheque.getMotivoEntrega());
+		assertEquals(EstadoCheque.PENDIENTE_DE_LIQUIDACION, cheque.getEstadoCheque());
+	}
+
+	private static Cheque cheque() {
+		return Cheque.recibir(new Empresa("Empresa"), MARZO_31.plusDays(10), new BigDecimal("40000"),
+				List.of(new Acreditacion(new Recibo(), new BigDecimal("40000"), MARZO_31)), MARZO_31, "55", "20123456783",
+				new Banco("Macro"));
+	}
+
+	private static Transferencia transferencia(String nro, String banco, String monto) {
+		return Transferencia.recibir(new Empresa("Empresa"), MARZO_31, new BigDecimal(monto), List.of(), MARZO_31, nro,
+				new Banco(banco), new Banco("Macro"), TipoCuenta.CUENTA_AHORRO);
+	}
+
+	private static Efectivo recibir(String monto, String aplicado, LocalDate fecha) {
+		return Efectivo.recibir(new Empresa("Empresa"), fecha, new BigDecimal(monto),
+				List.of(new Acreditacion(new Recibo(), new BigDecimal(aplicado), fecha)), MARZO_31);
 	}
 
 	private static Efectivo efectivo(String monto, String descartado, String primera, String segunda) {

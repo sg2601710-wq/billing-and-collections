@@ -1,14 +1,15 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { CobroDialogo } from '../cobros/cobro-dialogo';
 import { ConfirmarEliminacion } from '../confirmar-eliminacion';
 import { fechaCorta, importe, mes, sinTildes } from '../formato';
 import { mensajeDeError } from '../mensaje-de-error';
 import { ComprobanteDialogo } from './comprobante-dialogo';
-import { Comprobante, ComprobantesApi } from './comprobantes-api';
+import { Comprobante, ComprobantesApi, titulo } from './comprobantes-api';
 
 @Component({
   selector: 'app-comprobantes',
-  imports: [ComprobanteDialogo, ConfirmarEliminacion, RouterLink],
+  imports: [CobroDialogo, ComprobanteDialogo, ConfirmarEliminacion, RouterLink],
   templateUrl: './comprobantes.html',
 })
 export class Comprobantes {
@@ -22,13 +23,27 @@ export class Comprobantes {
     this.todos().filter((comprobante) => comprobante.faltantes.length > 0),
   );
 
-  protected readonly soloIncompletos = signal(true);
+  protected readonly sinCobrar = computed(() =>
+    this.todos().filter(({ estado }) => estado === 'PENDIENTE' || estado === 'VENCIDO'),
+  );
+
+  protected readonly mostrar = signal('incompletos');
   protected readonly busqueda = signal('');
+  /** Fecha de emisión, por ejemplo 2026-05-01. Vacía para no filtrar. */
+  protected readonly emision = signal('');
   protected readonly visibles = computed(() => {
-    const texto = sinTildes(this.busqueda().trim());
-    const base = this.soloIncompletos() ? this.incompletos() : [...this.todos()].reverse();
+    // Cada palabra puede ser parte del nombre o el número, para combinarlos.
+    const palabras = sinTildes(this.busqueda()).split(/\s+/).filter(Boolean);
+    const base =
+      this.mostrar() === 'todos'
+        ? [...this.todos()].reverse()
+        : this.mostrar() === 'sinCobrar'
+          ? this.sinCobrar()
+          : this.incompletos();
     return base.filter(
-      ({ empresa, nro }) => sinTildes(empresa).includes(texto) || (!!texto && nro === texto),
+      ({ empresa, nro, fechaEmision }) =>
+        (!this.emision() || fechaEmision === this.emision()) &&
+        palabras.every((palabra) => sinTildes(empresa).includes(palabra) || nro === palabra),
     );
   });
 
@@ -39,10 +54,13 @@ export class Comprobantes {
   protected readonly aviso = signal('');
   protected readonly enEdicion = signal<Comprobante | null>(null);
   protected readonly aEliminar = signal<Comprobante | null>(null);
+  protected readonly aCobrar = signal<Comprobante | null>(null);
   protected readonly eliminar = () => this.api.eliminar(this.aEliminar()!);
 
-  protected titulo({ tipo, nro }: Comprobante): string {
-    return `${tipo === 'FACTURA' ? 'Factura' : 'Recibo'} ${nro ?? 'sin número'}`;
+  protected readonly titulo = titulo;
+
+  protected sePuedeCobrar({ estado, faltantes }: Comprobante): boolean {
+    return (estado === 'PENDIENTE' || estado === 'VENCIDO') && faltantes.length === 0;
   }
 
   /** Distingue los que todavía no tienen número. */
@@ -54,6 +72,11 @@ export class Comprobantes {
   protected abrirFormulario(comprobante: Comprobante): void {
     this.aviso.set('');
     this.enEdicion.set(comprobante);
+  }
+
+  protected cobrar(comprobante: Comprobante): void {
+    this.aviso.set('');
+    this.aCobrar.set(comprobante);
   }
 
   protected pedirConfirmacion(comprobante: Comprobante): void {

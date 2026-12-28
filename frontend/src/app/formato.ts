@@ -21,6 +21,16 @@ export function leerNumero(texto: string): string | null {
     : null;
 }
 
+/** «150.5» → 15050. Permite sumar sin perder decimales. Espera hasta dos decimales. */
+export function aCentavos(valor: string): number {
+  return Math.round(Number(valor) * 100);
+}
+
+/** 15050 → «150.50». */
+export function deCentavos(centavos: number): string {
+  return (centavos / 100).toFixed(2);
+}
+
 /** «2026-05-01» → «1 de mayo de 2026». */
 export function fecha(iso: string): string {
   return new Date(`${iso}T00:00`).toLocaleDateString('es-AR', { dateStyle: 'long' });

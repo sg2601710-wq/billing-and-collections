@@ -30,7 +30,7 @@
 } @else {
   <search class="mt-6 flex items-end gap-4">
     <div class="w-full max-w-md">
-      <label for="busqueda" class="font-semibold">Buscar por empresa o número</label>
+      <label for="busqueda" class="font-semibold">Buscar por empresa, número o ambos</label>
       <input
         #campo
         id="busqueda"
@@ -42,15 +42,26 @@
       />
     </div>
     <div>
-      <label for="mostrar" class="font-semibold">Mostrar</label>
-      <select
-        #mostrar
-        id="mostrar"
+      <label for="emitido" class="font-semibold">Emisión</label>
+      <input
+        #emitido
+        id="emitido"
+        type="date"
         class="campo mt-1 block"
-        (change)="soloIncompletos.set(mostrar.value === 'incompletos')"
-      >
-        <option value="incompletos" [selected]="soloIncompletos()">Pendientes de completar</option>
-        <option value="todos" [selected]="!soloIncompletos()">Todos</option>
+        [value]="emision()"
+        (input)="emision.set(emitido.value)"
+      />
+    </div>
+    <div>
+      <label for="mostrar" class="font-semibold">Mostrar</label>
+      <select #filtro id="mostrar" class="campo mt-1 block" (change)="mostrar.set(filtro.value)">
+        <option value="incompletos" [selected]="mostrar() === 'incompletos'">
+          Pendientes de completar
+        </option>
+        <option value="sinCobrar" [selected]="mostrar() === 'sinCobrar'">
+          Pendientes de cobro
+        </option>
+        <option value="todos" [selected]="mostrar() === 'todos'">Todos</option>
       </select>
     </div>
   </search>
@@ -65,9 +76,11 @@
       <table class="w-full text-left">
         <caption class="sr-only">
           {{
-            soloIncompletos()
-              ? 'Comprobantes pendientes de completar, del más antiguo al más reciente'
-              : 'Comprobantes, del más reciente al más antiguo'
+            mostrar() === 'todos'
+              ? 'Comprobantes, del más reciente al más antiguo'
+              : mostrar() === 'sinCobrar'
+                ? 'Comprobantes pendientes de cobro, del más antiguo al más reciente'
+                : 'Comprobantes pendientes de completar, del más antiguo al más reciente'
           }}
         </caption>
         <thead class="bg-surface-low">
@@ -92,6 +105,11 @@
               </th>
               <td class="px-4 py-2 wrap-anywhere">
                 <span class="block font-semibold">{{ comprobante.empresa }}</span>
+                @if (comprobante.cuit) {
+                  <span class="block font-mono whitespace-nowrap tabular-nums">{{
+                    comprobante.cuit
+                  }}</span>
+                }
                 {{ comprobante.servicio }}
                 @if (comprobante.observacion) {
                   <span class="block text-on-surface-variant"
@@ -104,12 +122,58 @@
                     >Falta: {{ lista.format(comprobante.faltantes) }}</span
                   >
                 }
+                @if (comprobante.pagos.length) {
+                  <details class="mt-1">
+                    <summary class="cursor-pointer font-semibold text-primary">
+                      {{ comprobante.pagos.length }}
+                      {{ comprobante.pagos.length === 1 ? 'pago' : 'pagos' }}
+                    </summary>
+                    <ul class="mt-1 grid gap-2">
+                      @for (pago of comprobante.pagos; track $index) {
+                        <li>
+                          {{ fechaCorta(pago.fecha) }} · {{ pago.medio }} ·
+                          {{ importe(pago.importe) }}
+                        </li>
+                      }
+                    </ul>
+                  </details>
+                }
               </td>
               <td class="px-4 py-2 tabular-nums">{{ fechaCorta(comprobante.fechaEmision) }}</td>
               <td class="min-w-50 px-4 py-2 text-right font-mono tabular-nums wrap-anywhere">
                 {{ comprobante.montoTotal ? importe(comprobante.montoTotal) : '—' }}
+                @if (comprobante.estado; as estado) {
+                  <span class="mt-1 block font-sans">
+                    @if (estado === 'PAGADO') {
+                      <span class="insignia bg-success-container text-on-success-container"
+                        >Pagado</span
+                      >
+                    } @else {
+                      <span class="block">Saldo: {{ importe(comprobante.saldo!) }}</span>
+                      <span
+                        class="insignia"
+                        [class]="
+                          estado === 'VENCIDO'
+                            ? 'bg-error-container text-on-error-container'
+                            : 'bg-surface-high'
+                        "
+                        >{{ estado === 'VENCIDO' ? 'Vencido' : 'Pendiente' }}</span
+                      >
+                    }
+                  </span>
+                }
               </td>
               <td class="px-4 py-2 whitespace-nowrap">
+                @if (sePuedeCobrar(comprobante)) {
+                  <button
+                    type="button"
+                    class="boton mr-2"
+                    [attr.aria-label]="'Cobrar: ' + nombre(comprobante)"
+                    (click)="cobrar(comprobante)"
+                  >
+                    Cobrar
+                  </button>
+                }
                 <button
                   type="button"
                   class="boton"
@@ -135,10 +199,12 @@
         </tbody>
       </table>
     </div>
-  } @else if (busqueda().trim()) {
-    <p class="mt-2">Ningún comprobante coincide con «{{ busqueda() }}».</p>
+  } @else if (busqueda().trim() || emision()) {
+    <p class="mt-2">Ningún comprobante coincide con la búsqueda.</p>
   } @else {
-    <p class="mt-2">No hay comprobantes pendientes de completar.</p>
+    <p class="mt-2">
+      No hay comprobantes pendientes de {{ mostrar() === 'sinCobrar' ? 'cobro' : 'completar' }}.
+    </p>
   }
 }
 
@@ -148,6 +214,17 @@
     [titulo]="nombre(comprobante)"
     (guardado)="guardado($event)"
     (cerrado)="enEdicion.set(null)"
+  />
+}
+
+@if (aCobrar(); as comprobante) {
+  <app-cobro-dialogo
+    [empresaId]="comprobante.empresaId"
+    [empresa]="comprobante.empresa"
+    [cuit]="comprobante.cuit"
+    [elegido]="comprobante.id"
+    (guardado)="actualizar($event)"
+    (cerrado)="aCobrar.set(null)"
   />
 }
 

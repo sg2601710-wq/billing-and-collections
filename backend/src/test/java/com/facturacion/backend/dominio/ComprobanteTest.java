@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -105,6 +107,69 @@ class ComprobanteTest {
 		assertTrue(factura.completarCuit("30-71234567-1", ABRIL_5));
 		assertEquals(ABRIL_5, factura.getFechaInicioDeuda());
 		assertEquals(ABRIL_2, factura.getFechaInicioPlazo());
+	}
+
+	@Test
+	void elPagoParcialDejaPendienteElResto() { // RN-016, RN-017 y RN-063
+		completar(recibo, "1", MARZO_31, null, "100000", ABRIL_2);
+		List<Acreditacion> cobros = List.of(cobro(recibo, "60000"));
+		assertEquals(new BigDecimal("40000.00"), recibo.saldo(cobros));
+		assertEquals(Optional.of(EstadoComprobante.PENDIENTE), recibo.estado(cobros, ABRIL_5));
+	}
+
+	@Test
+	void quedaPagadoAlCubrirElTotal() { // RN-018 y RN-019
+		completar(recibo, "1", MARZO_31, null, "100000", ABRIL_2);
+		List<Acreditacion> cobros = List.of(cobro(recibo, "60000"), cobro(recibo, "40000"));
+		assertEquals(0, recibo.saldo(cobros).signum());
+		assertEquals(Optional.of(EstadoComprobante.PAGADO), recibo.estado(cobros, LocalDate.of(2027, 1, 1)));
+	}
+
+	@Test
+	void laRetencionYLaDiferenciaAceptadaReducenElSaldo() { // RN-052 y RF-024
+		completar(recibo, "1", MARZO_31, null, "100000", ABRIL_2);
+		recibo.getRetenciones().add(new Retencion(null, new BigDecimal("3000"), ABRIL_2));
+		recibo.setDiferenciaAceptada(new BigDecimal("5"));
+		assertEquals(0, recibo.saldo(List.of(cobro(recibo, "96995"))).signum());
+	}
+
+	@Test
+	void venceDespuesDeLosTreintaDias() { // RN-064 y RN-100: del 5 de abril al 5 de mayo
+		assertEquals(Optional.empty(), factura.estado(List.of(), ABRIL_5));
+		completar(factura, "1", MARZO_31, "100000", null, ABRIL_5);
+		List<Acreditacion> cobros = List.of(cobro(factura, "50000"));
+		assertEquals(Optional.of(EstadoComprobante.PENDIENTE), factura.estado(cobros, LocalDate.of(2026, 5, 5)));
+		assertEquals(Optional.of(EstadoComprobante.VENCIDO), factura.estado(cobros, LocalDate.of(2026, 5, 6)));
+	}
+
+	@Test
+	void noSeCobraMasQueElSaldoNiUnIncompleto() { // RF-007 y RN-016
+		completar(recibo, "1", MARZO_31, null, null, ABRIL_2);
+		assertThrows(ReglaDeNegocioException.class,
+				() -> recibo.verificarCobro(empresa, new BigDecimal("1"), List.of()));
+		completar(recibo, "1", MARZO_31, null, "100000", ABRIL_2);
+		List<Acreditacion> cobros = List.of(cobro(recibo, "60000"));
+		recibo.verificarCobro(empresa, new BigDecimal("40000"), cobros);
+		assertThrows(ReglaDeNegocioException.class,
+				() -> recibo.verificarCobro(empresa, new BigDecimal("40000.01"), cobros));
+	}
+
+	@Test
+	void conPagosConservaLaDescripcionYCubreLoCobrado() { // RF-007 y RN-090
+		completar(recibo, "1", MARZO_31, null, "120000", ABRIL_2);
+		List<Acreditacion> cobros = List.of(cobro(recibo, "60000"));
+		completar(recibo, "1", MARZO_31, null, "100000", ABRIL_5);
+		recibo.verificarCorreccion(cobros);
+		assertEquals(new BigDecimal("40000.00"), recibo.saldo(cobros));
+		completar(recibo, "1", MARZO_31, null, "59999.99", ABRIL_5);
+		assertThrows(ReglaDeNegocioException.class, () -> recibo.verificarCorreccion(cobros));
+		recibo.modificar(empresa, "1", MARZO_31, " ", null, new BigDecimal("100000"), ABRIL_5);
+		recibo.verificarCorreccion(List.of());
+		assertThrows(ReglaDeNegocioException.class, () -> recibo.verificarCorreccion(cobros));
+	}
+
+	private static Acreditacion cobro(Comprobante comprobante, String importe) {
+		return new Acreditacion(comprobante, new BigDecimal(importe), ABRIL_5);
 	}
 
 	private void completar(Comprobante comprobante, String nro, LocalDate emision, String sinIva, String total,

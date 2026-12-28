@@ -35,6 +35,8 @@ export interface Pedido {
   mantenerHonorario: boolean;
 }
 
+export type EstadoComprobante = 'PENDIENTE' | 'VENCIDO' | 'PAGADO';
+
 /** Factura o recibo ya generado. Los importes son texto para no perder decimales. */
 export interface Comprobante {
   /** Falta en el de un trabajo eventual que todavía no se generó. */
@@ -58,6 +60,16 @@ export interface Comprobante {
   sumaDeuda: boolean;
   /** Vacío si está completo. */
   faltantes: string[];
+  /** Falta si todavía no suma deuda, igual que el estado. */
+  saldo: string | null;
+  estado: EstadoComprobante | null;
+  /** Lo que se le aplicó de cada pago. */
+  pagos: { medio: string; fecha: string; importe: string }[];
+}
+
+/** Por ejemplo, «Factura 6261». */
+export function titulo({ tipo, nro }: Comprobante): string {
+  return `${tipo === 'FACTURA' ? 'Factura' : 'Recibo'} ${nro ?? 'sin número'}`;
 }
 
 /** Sin total, el de una factura se calcula con el IVA. */

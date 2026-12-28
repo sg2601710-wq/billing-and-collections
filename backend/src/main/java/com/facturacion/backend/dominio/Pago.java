@@ -2,6 +2,7 @@ package com.facturacion.backend.dominio;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
@@ -19,10 +20,7 @@ public abstract class Pago {
 
 	protected Pago(Empresa empresa, LocalDate fechaPago, BigDecimal monto, LocalDate fechaRegistro,
 			BigDecimal montoDescartado, List<Acreditacion> acreditaciones) {
-		BigDecimal aplicado = acreditaciones.stream()
-				.map(Acreditacion::getMontoAplicado)
-				.reduce(BigDecimal.ZERO, BigDecimal::add);
-		if (aplicado.add(montoDescartado).compareTo(monto) > 0) {
+		if (Acreditacion.sumar(acreditaciones).add(montoDescartado).compareTo(monto) > 0) {
 			throw new IllegalArgumentException("Lo aplicado más lo descartado supera el monto del pago");
 		}
 		this.empresa = empresa;
@@ -31,5 +29,49 @@ public abstract class Pago {
 		this.fechaRegistro = fechaRegistro;
 		this.montoDescartado = montoDescartado;
 		this.acreditaciones = List.copyOf(acreditaciones);
+	}
+
+	/** Si reduce la deuda. Uno rechazado o cancelado conserva sus acreditaciones, pero no cuenta. */
+	public boolean estaVigente() {
+		return true;
+	}
+
+	/** Propone cubrir cada saldo en el orden recibido, hasta donde alcance. Devuelve un importe por saldo (RN-021). */
+	public static List<BigDecimal> proponerReparto(BigDecimal monto, List<BigDecimal> saldos) {
+		List<BigDecimal> importes = new ArrayList<>();
+		BigDecimal resto = monto.max(BigDecimal.ZERO);
+		for (BigDecimal saldo : saldos) {
+			BigDecimal importe = resto.min(saldo);
+			importes.add(importe);
+			resto = resto.subtract(importe);
+		}
+		return importes;
+	}
+
+	static void verificarRecibido(LocalDate fecha, BigDecimal monto, List<Acreditacion> acreditaciones, LocalDate hoy) {
+		if (fecha != null && fecha.isAfter(hoy)) {
+			throw new ReglaDeNegocioException("La fecha del cobro no puede ser posterior a hoy.");
+		}
+		verificarRecibido(fecha, monto, acreditaciones);
+	}
+
+	static void verificarRecibido(LocalDate fecha, BigDecimal monto, List<Acreditacion> acreditaciones) {
+		if (fecha == null) {
+			throw new ReglaDeNegocioException("Indicá la fecha del cobro.");
+		}
+		Fechas.verificarAnio(fecha.getYear());
+		verificarImporte(monto);
+		if (Acreditacion.sumar(acreditaciones).compareTo(monto) > 0) {
+			throw new ReglaDeNegocioException("Lo aplicado supera el importe recibido. Revisá el reparto.");
+		}
+	}
+
+	static void verificarImporte(BigDecimal importe) {
+		if (importe == null || importe.signum() <= 0) {
+			throw new ReglaDeNegocioException("El importe tiene que ser mayor que cero.");
+		}
+		if (importe.stripTrailingZeros().scale() > 2) {
+			throw new ReglaDeNegocioException("El importe puede tener hasta dos decimales.");
+		}
 	}
 }

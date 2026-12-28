@@ -1,0 +1,93 @@
+<header class="flex items-center justify-between gap-4">
+  <h1 class="text-[1.75rem]/[2.125rem] font-bold tracking-tight">Bancos</h1>
+  <button type="button" class="boton boton-primario" (click)="abrirFormulario('nuevo')">
+    Agregar banco
+  </button>
+</header>
+
+<div role="status">
+  @if (aviso()) {
+    <p class="mt-4 rounded-sm bg-success-container px-4 py-3 text-on-success-container">
+      {{ aviso() }}
+    </p>
+  }
+</div>
+
+@if (listado.error()) {
+  <div role="alert" class="mensaje-error mt-4 flex items-center justify-between gap-4">
+    <p>{{ errorDeCarga() }}</p>
+    <button type="button" class="boton shrink-0" (click)="listado.reload()">
+      Volver a intentar
+    </button>
+  </div>
+} @else if (!listado.hasValue()) {
+  <p role="status" class="mt-6">Cargando bancos…</p>
+} @else if (listado.value().length === 0) {
+  <div class="mt-6 border border-outline-variant bg-surface-lowest p-6">
+    <h2 class="text-xl font-semibold">Todavía no hay bancos</h2>
+    <p class="mt-1">
+      Agregá los de tus cuentas y los de tus clientes para registrar transferencias.
+    </p>
+  </div>
+} @else {
+  <div class="mt-6 rounded-sm border border-outline-variant bg-surface-lowest">
+    <table class="w-full text-left">
+      <caption class="sr-only">
+        Bancos registrados
+      </caption>
+      <thead class="bg-surface-low">
+        <tr class="border-b border-outline-variant">
+          <th scope="col" class="px-4 py-2 font-semibold">Nombre</th>
+          <th scope="col" class="w-px px-4 py-2 font-semibold">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (banco of listado.value(); track banco.id) {
+          <tr
+            class="border-b border-outline-variant transition-colors duration-[120ms] last:border-b-0 hover:bg-surface-low"
+          >
+            <th scope="row" class="px-4 py-2 font-semibold wrap-anywhere">{{ banco.nombre }}</th>
+            <td class="px-4 py-2 whitespace-nowrap">
+              <button
+                type="button"
+                class="boton"
+                [attr.aria-label]="'Modificar ' + banco.nombre"
+                (click)="abrirFormulario(banco)"
+              >
+                Modificar
+              </button>
+              <button
+                type="button"
+                class="boton ml-2 text-error"
+                [attr.aria-label]="'Eliminar ' + banco.nombre"
+                (click)="pedirConfirmacion(banco)"
+              >
+                Eliminar
+              </button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}
+
+@if (enEdicion(); as banco) {
+  <app-banco-dialogo
+    [banco]="banco === 'nuevo' ? undefined : banco"
+    (guardado)="aviso.set('Se guardó «' + $event + '».')"
+    (cerrado)="enEdicion.set(null)"
+  />
+}
+
+@if (aEliminar(); as banco) {
+  <app-confirmar-eliminacion
+    [nombre]="banco.nombre"
+    boton="Eliminar banco"
+    [eliminar]="eliminar"
+    (eliminada)="aviso.set('Se eliminó «' + banco.nombre + '».')"
+    (cerrada)="aEliminar.set(null)"
+  >
+    Deja de aparecer al registrar cobros. No cambia ningún saldo. Esta acción no se puede deshacer.
+  </app-confirmar-eliminacion>
+}

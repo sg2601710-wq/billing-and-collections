@@ -1,0 +1,302 @@
+<dialog
+  #dialogo
+  class="dialogo"
+  aria-labelledby="titulo-cobro"
+  (cancel)="cancelar($event)"
+  (close)="cerrado.emit()"
+>
+  <h1 id="titulo-cobro" class="text-xl font-semibold">Registrar cobro</h1>
+  <p class="mt-1 wrap-anywhere">{{ empresa() }}</p>
+
+  <form [formRoot]="formulario" class="mt-4 grid gap-4">
+    <fieldset>
+      <legend class="font-semibold">Medio de pago</legend>
+      <div class="mt-1 flex gap-6">
+        <label class="flex items-center gap-2">
+          <input
+            type="radio"
+            value="transferencia"
+            class="size-4 accent-primary"
+            [formField]="formulario.medio"
+          />
+          Transferencia
+        </label>
+        <label class="flex items-center gap-2">
+          <input
+            type="radio"
+            value="cheque"
+            class="size-4 accent-primary"
+            [formField]="formulario.medio"
+          />
+          Cheque
+        </label>
+        <label class="flex items-center gap-2">
+          <input
+            type="radio"
+            value="efectivo"
+            class="size-4 accent-primary"
+            [formField]="formulario.medio"
+          />
+          Efectivo
+        </label>
+      </div>
+    </fieldset>
+
+    <div class="grid grid-cols-2 gap-3">
+      @let errorMonto = mensaje(formulario.monto);
+      <div>
+        <label for="monto" class="font-semibold">Importe recibido</label>
+        <input
+          id="monto"
+          class="campo mt-1 font-mono tabular-nums"
+          inputmode="decimal"
+          autocomplete="off"
+          autofocus
+          (input)="cambioElMonto()"
+          [formField]="formulario.monto"
+          [attr.aria-invalid]="!!errorMonto"
+          [attr.aria-describedby]="errorMonto ? 'error-monto' : null"
+        />
+        @if (errorMonto) {
+          <p id="error-monto" role="alert" class="mt-1 text-error">{{ errorMonto }}</p>
+        }
+      </div>
+      @let errorFecha = mensaje(formulario.fecha);
+      <div>
+        <label for="fecha" class="font-semibold">{{
+          {
+            efectivo: 'Fecha en que lo recibiste',
+            cheque: 'Fecha de cobro',
+            transferencia: 'Fecha',
+          }[formulario.medio().value()]
+        }}</label>
+        <input
+          id="fecha"
+          type="date"
+          class="campo mt-1"
+          [formField]="formulario.fecha"
+          [attr.aria-invalid]="!!errorFecha"
+          [attr.aria-describedby]="errorFecha ? 'error-fecha' : null"
+        />
+        @if (errorFecha) {
+          <p id="error-fecha" role="alert" class="mt-1 text-error">{{ errorFecha }}</p>
+        }
+      </div>
+      @if (formulario.medio().value() !== 'efectivo') {
+        @let errorBancoOrigenId = mensaje(formulario.bancoOrigenId);
+        <div>
+          <label for="bancoOrigenId" class="font-semibold">{{
+            formulario.medio().value() === 'cheque' ? 'Banco del cheque' : 'Banco de origen'
+          }}</label>
+          <select
+            id="bancoOrigenId"
+            class="campo mt-1"
+            [formField]="formulario.bancoOrigenId"
+            [attr.aria-invalid]="!!errorBancoOrigenId"
+            [attr.aria-describedby]="errorBancoOrigenId ? 'error-bancoOrigenId' : null"
+          >
+            <option value="">Elegí…</option>
+            @for (banco of bancos.hasValue() ? bancos.value() : []; track banco.id) {
+              <option [value]="banco.id">{{ banco.nombre }}</option>
+            }
+          </select>
+          @if (errorBancoOrigenId) {
+            <p id="error-bancoOrigenId" role="alert" class="mt-1 text-error">
+              {{ errorBancoOrigenId }}
+            </p>
+          }
+        </div>
+      }
+      @if (formulario.medio().value() === 'transferencia') {
+        @let errorNroOperacion = mensaje(formulario.nroOperacion);
+        <div>
+          <label for="nroOperacion" class="font-semibold">Número de operación</label>
+          <input
+            id="nroOperacion"
+            class="campo mt-1 font-mono tabular-nums"
+            autocomplete="off"
+            [formField]="formulario.nroOperacion"
+            [attr.aria-invalid]="!!errorNroOperacion"
+            [attr.aria-describedby]="errorNroOperacion ? 'error-nroOperacion' : null"
+          />
+          @if (errorNroOperacion) {
+            <p id="error-nroOperacion" role="alert" class="mt-1 text-error">
+              {{ errorNroOperacion }}
+            </p>
+          }
+        </div>
+        @let errorBancoDestinoId = mensaje(formulario.bancoDestinoId);
+        <div>
+          <label for="bancoDestinoId" class="font-semibold">Banco de destino</label>
+          <select
+            id="bancoDestinoId"
+            class="campo mt-1"
+            [formField]="formulario.bancoDestinoId"
+            [attr.aria-invalid]="!!errorBancoDestinoId"
+            [attr.aria-describedby]="errorBancoDestinoId ? 'error-bancoDestinoId' : null"
+          >
+            <option value="">Elegí…</option>
+            @for (banco of bancos.hasValue() ? bancos.value() : []; track banco.id) {
+              <option [value]="banco.id">{{ banco.nombre }}</option>
+            }
+          </select>
+          @if (errorBancoDestinoId) {
+            <p id="error-bancoDestinoId" role="alert" class="mt-1 text-error">
+              {{ errorBancoDestinoId }}
+            </p>
+          }
+        </div>
+        @let errorTipoCuenta = mensaje(formulario.tipoCuenta);
+        <div>
+          <label for="tipoCuenta" class="font-semibold">Cuenta de destino</label>
+          <select
+            id="tipoCuenta"
+            class="campo mt-1"
+            [formField]="formulario.tipoCuenta"
+            [attr.aria-invalid]="!!errorTipoCuenta"
+            [attr.aria-describedby]="errorTipoCuenta ? 'error-tipoCuenta' : null"
+          >
+            <option value="">Elegí…</option>
+            <option value="CUENTA_CORRIENTE">Cuenta corriente</option>
+            <option value="CUENTA_AHORRO">Caja de ahorro</option>
+          </select>
+          @if (errorTipoCuenta) {
+            <p id="error-tipoCuenta" role="alert" class="mt-1 text-error">{{ errorTipoCuenta }}</p>
+          }
+        </div>
+      }
+      @if (formulario.medio().value() === 'cheque') {
+        @let errorNroCheque = mensaje(formulario.nroCheque);
+        <div>
+          <label for="nroCheque" class="font-semibold">Número de cheque</label>
+          <input
+            id="nroCheque"
+            class="campo mt-1 font-mono tabular-nums"
+            autocomplete="off"
+            [formField]="formulario.nroCheque"
+            [attr.aria-invalid]="!!errorNroCheque"
+            [attr.aria-describedby]="errorNroCheque ? 'error-nroCheque' : null"
+          />
+          @if (errorNroCheque) {
+            <p id="error-nroCheque" role="alert" class="mt-1 text-error">{{ errorNroCheque }}</p>
+          }
+        </div>
+        @let errorCuitEmisor = mensaje(formulario.cuitEmisor);
+        <div>
+          <label for="cuitEmisor" class="font-semibold">CUIT del emisor</label>
+          <input
+            id="cuitEmisor"
+            class="campo mt-1 font-mono tabular-nums"
+            autocomplete="off"
+            [formField]="formulario.cuitEmisor"
+            [attr.aria-invalid]="!!errorCuitEmisor"
+            [attr.aria-describedby]="errorCuitEmisor ? 'error-cuitEmisor' : null"
+          />
+          @if (errorCuitEmisor) {
+            <p id="error-cuitEmisor" role="alert" class="mt-1 text-error">{{ errorCuitEmisor }}</p>
+          }
+        </div>
+        <p class="col-span-2 text-on-surface-variant">
+          Si el cheque es de un tercero, cambiá el CUIT por el de quien lo emitió.
+        </p>
+      }
+      @if (formulario.medio().value() !== 'efectivo') {
+        @if (bancos.error()) {
+          <p role="alert" class="mensaje-error col-span-2">
+            No se pudieron cargar los bancos.
+            <button type="button" class="font-semibold underline" (click)="bancos.reload()">
+              Volver a intentar
+            </button>
+          </p>
+        } @else {
+          <p class="col-span-2 text-on-surface-variant">
+            Si falta un banco, agregalo primero en la pantalla «Bancos».
+          </p>
+        }
+      }
+    </div>
+
+    <fieldset [attr.aria-busy]="proponiendo()">
+      <legend class="font-semibold">Aplicar a</legend>
+      @if (cobrables(); as comprobantes) {
+        @if (comprobantes.length) {
+          <div class="mt-1 flex flex-wrap gap-3">
+            <button type="button" class="boton" (click)="proponer()">Proponer reparto</button>
+            <button type="button" class="boton" (click)="dejarComoAnticipo()">
+              Dejar todo como anticipo
+            </button>
+          </div>
+        } @else {
+          <p class="mt-1">
+            La empresa no tiene comprobantes para cobrar. El cobro queda como anticipo.
+          </p>
+        }
+        <ul class="mt-3 grid gap-3">
+          @for (parte of formulario.reparto; track $index) {
+            @let comprobante = comprobantes[$index];
+            @let errorParte = mensaje(parte.importe);
+            <li class="grid grid-cols-2 items-center gap-3">
+              <label [for]="'parte-' + $index">
+                <span class="block font-semibold">{{ titulo(comprobante) }}</span>
+                <span class="block text-on-surface-variant">
+                  Emisión: {{ fechaCorta(comprobante.fechaEmision) }}
+                </span>
+                <span class="block text-on-surface-variant">
+                  Saldo: {{ importe(comprobante.saldo!) }}
+                </span>
+              </label>
+              <div>
+                <input
+                  [id]="'parte-' + $index"
+                  class="campo font-mono tabular-nums"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  [formField]="parte.importe"
+                  (input)="cambioElReparto()"
+                  [attr.aria-invalid]="!!errorParte"
+                  [attr.aria-describedby]="errorParte ? 'error-parte-' + $index : null"
+                />
+                @if (errorParte) {
+                  <p [id]="'error-parte-' + $index" role="alert" class="mt-1 text-error">
+                    {{ errorParte }}
+                  </p>
+                }
+              </div>
+            </li>
+          }
+        </ul>
+      } @else if (proponiendo()) {
+        <p class="mt-1">Cargando comprobantes…</p>
+      } @else {
+        <button type="button" class="boton mt-1" (click)="proponer()">Volver a intentar</button>
+      }
+    </fieldset>
+
+    <div role="status">
+      @if (!proponiendo() && sinAplicar(); as resto) {
+        <p class="rounded-sm bg-warning-container px-4 py-3 text-on-warning-container">
+          @if (resto > 0) {
+            Quedan {{ enPesos(resto) }} sin aplicar, como anticipo de la empresa.
+          } @else {
+            El reparto supera lo recibido por {{ enPesos(resto) }}.
+          }
+        </p>
+      }
+    </div>
+
+    @if (error()) {
+      <p role="alert" class="mensaje-error">{{ error() }}</p>
+    }
+
+    <div class="flex justify-end gap-3">
+      <button type="button" class="boton" (click)="cancelar($event)">Cancelar</button>
+      <button
+        type="submit"
+        class="boton boton-primario"
+        [disabled]="formulario().submitting() || proponiendo() || !cobrables()"
+      >
+        {{ formulario().submitting() ? 'Registrando…' : 'Registrar cobro' }}
+      </button>
+    </div>
+  </form>
+</dialog>

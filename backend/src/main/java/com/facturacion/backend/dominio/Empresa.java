@@ -29,14 +29,14 @@ public class Empresa {
 
 	/** Puede faltar. Se guarda siempre con guiones, para que el mismo CUIT se reconozca como repetido. */
 	public void setCuit(String cuit) {
-		if (cuit == null || cuit.isBlank()) {
-			this.cuit = null;
-			return;
-		}
+		this.cuit = cuit == null || cuit.isBlank() ? null : normalizarCuit(cuit);
+	}
+
+	static String normalizarCuit(String cuit) {
 		if (!cuit.strip().matches("\\d{2}-?\\d{8}-?\\d")) {
 			throw new ReglaDeNegocioException("El CUIT debe tener 11 números, por ejemplo 30-12345678-9.");
 		}
-		this.cuit = cuit.strip().replace("-", "").replaceFirst("(\\d{2})(\\d{8})(\\d)", "$1-$2-$3");
+		return cuit.strip().replace("-", "").replaceFirst("(\\d{2})(\\d{8})(\\d)", "$1-$2-$3");
 	}
 
 	/** La lista queda de solo lectura: para cambiarla se vuelve a llamar a este método, que la valida. */

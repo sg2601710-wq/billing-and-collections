@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { CobroDialogo } from '../cobros/cobro-dialogo';
 import { ConfirmarEliminacion } from '../confirmar-eliminacion';
 import { sinTildes } from '../formato';
 import { mensajeDeError } from '../mensaje-de-error';
@@ -8,7 +9,7 @@ import { Empresa, EmpresaGuardada, EmpresasApi } from './empresas-api';
 
 @Component({
   selector: 'app-empresas',
-  imports: [ConfirmarEliminacion, EmpresaDialogo, RouterLink],
+  imports: [CobroDialogo, ConfirmarEliminacion, EmpresaDialogo, RouterLink],
   templateUrl: './empresas.html',
 })
 export class Empresas {
@@ -40,6 +41,8 @@ export class Empresas {
   /** Empresa del formulario abierto, «nueva» para un alta o null si está cerrado. */
   protected readonly enEdicion = signal<Empresa | 'nueva' | null>(null);
 
+  protected readonly aCobrar = signal<Empresa | null>(null);
+
   protected readonly aEliminar = signal<Empresa | null>(null);
   protected readonly eliminar = () => this.api.eliminar(this.aEliminar()!.id);
 
@@ -54,6 +57,11 @@ export class Empresas {
       `Se guardó «${empresa.nombre}».` +
         (completados ? ` Con el CUIT se completó: ${completados}.` : ''),
     );
+  }
+
+  protected cobrar(empresa: Empresa): void {
+    this.aviso.set('');
+    this.aCobrar.set(empresa);
   }
 
   protected pedirConfirmacion(empresa: Empresa): void {

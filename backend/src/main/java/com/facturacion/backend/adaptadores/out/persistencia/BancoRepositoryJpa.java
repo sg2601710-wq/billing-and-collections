@@ -37,6 +37,11 @@ class BancoRepositoryJpa implements BancoRepository {
 	}
 
 	@Override
+	public boolean estaEnUso(Long id) {
+		return bancos.contarTransferencias(id) + bancos.contarCheques(id) > 0;
+	}
+
+	@Override
 	public void eliminar(Long id) {
 		bancos.deleteById(id);
 	}

@@ -16,5 +16,8 @@ public interface BancoRepository {
 	/** Bancos por id, ordenados por nombre. */
 	Map<Long, Banco> listar();
 
+	/** Si lo usa alguna transferencia o cheque. */
+	boolean estaEnUso(Long id);
+
 	void eliminar(Long id);
 }

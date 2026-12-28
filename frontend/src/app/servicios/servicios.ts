@@ -74,6 +74,9 @@ export class Servicios {
       montoTotal: null,
       sumaDeuda: false,
       faltantes: [],
+      saldo: null,
+      estado: null,
+      pagos: [],
     });
   }
 

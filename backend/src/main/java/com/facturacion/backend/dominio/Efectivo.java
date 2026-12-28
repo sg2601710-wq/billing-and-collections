@@ -10,4 +10,11 @@ public class Efectivo extends Pago {
 			BigDecimal montoDescartado, List<Acreditacion> acreditaciones) {
 		super(empresa, fechaPago, monto, fechaRegistro, montoDescartado, acreditaciones);
 	}
+
+	/** Lo que no se aplica queda como anticipo de la empresa (RF-022). */
+	public static Efectivo recibir(Empresa empresa, LocalDate fecha, BigDecimal monto,
+			List<Acreditacion> acreditaciones, LocalDate hoy) {
+		verificarRecibido(fecha, monto, acreditaciones, hoy);
+		return new Efectivo(empresa, fecha, monto, hoy, BigDecimal.ZERO, acreditaciones);
+	}
 }

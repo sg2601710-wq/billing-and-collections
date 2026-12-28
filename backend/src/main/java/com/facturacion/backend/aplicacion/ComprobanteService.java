@@ -2,6 +2,7 @@ package com.facturacion.backend.aplicacion;
 
 import com.facturacion.backend.dominio.Comprobante;
 import com.facturacion.backend.dominio.Empresa;
+import com.facturacion.backend.dominio.Pago;
 import com.facturacion.backend.dominio.ReglaDeNegocioException;
 import com.facturacion.backend.dominio.Servicio;
 import com.facturacion.backend.dominio.TipoComprobante;
@@ -15,6 +16,8 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,11 +35,13 @@ class ComprobanteService implements GestionarComprobantes {
 	@Override
 	@Transactional(readOnly = true)
 	public List<Registrado> listar() {
+		Map<String, List<Aplicado>> aplicados = porComprobante(pagos.listar());
 		List<Registrado> registrados = new ArrayList<>();
 		empresas.listar().forEach((empresaId, empresa) -> servicios.listar(empresaId)
 				.forEach((servicioId, servicio) -> comprobantes.listar(servicioId)
 						.forEach((id, comprobante) -> registrados.add(new Registrado(id, empresaId, empresa, servicioId,
-								servicio.getNombre(), comprobante)))));
+								servicio.getNombre(), comprobante,
+								aplicados.getOrDefault(comprobante.identificacion(), List.of()))))));
 		// El orden es estable: en cada fecha quedan por empresa.
 		registrados.sort(Comparator.comparing(registrado -> registrado.comprobante().getFechaEmision()));
 		return registrados;
@@ -49,7 +54,7 @@ class ComprobanteService implements GestionarComprobantes {
 		Comprobante comprobante = servicio.generarEventual(empresa, tipo);
 		cargarDatos(null, comprobante, empresa, datos);
 		Long id = comprobantes.guardar(servicioId, comprobante);
-		return new Registrado(id, empresaId, empresa, servicioId, servicio.getNombre(), comprobante);
+		return new Registrado(id, empresaId, empresa, servicioId, servicio.getNombre(), comprobante, List.of());
 	}
 
 	@Override
@@ -57,9 +62,22 @@ class ComprobanteService implements GestionarComprobantes {
 		Empresa empresa = empresas.buscar(empresaId);
 		Servicio servicio = servicios.buscar(empresaId, servicioId);
 		Comprobante comprobante = buscar(servicioId, id);
+		// Antes de cargar los datos, porque los pagos lo identifican por el número que tenía.
+		List<Aplicado> aplicados = porComprobante(pagos.listarPorComprobante(id))
+				.getOrDefault(comprobante.identificacion(), List.of());
 		cargarDatos(id, comprobante, empresa, datos);
+		Registrado registrado = new Registrado(id, empresaId, empresa, servicioId, servicio.getNombre(), comprobante,
+				aplicados);
+		comprobante.verificarCorreccion(registrado.cobros());
 		comprobantes.actualizar(id, comprobante);
-		return new Registrado(id, empresaId, empresa, servicioId, servicio.getNombre(), comprobante);
+		return registrado;
+	}
+
+	/** Según la identificación del comprobante, porque el dominio no tiene ids. Los que no tienen número no se cobran. */
+	private static Map<String, List<Aplicado>> porComprobante(Map<Long, Pago> pagos) {
+		return pagos.values().stream()
+				.flatMap(pago -> pago.getAcreditaciones().stream().map(acreditacion -> new Aplicado(pago, acreditacion)))
+				.collect(Collectors.groupingBy(aplicado -> aplicado.acreditacion().getComprobante().identificacion()));
 	}
 
 	private void cargarDatos(Long id, Comprobante comprobante, Empresa empresa, Datos datos) {

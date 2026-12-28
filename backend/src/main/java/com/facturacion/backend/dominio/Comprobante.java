@@ -1,17 +1,30 @@
 package com.facturacion.backend.dominio;
 
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import lombok.Getter;
 import lombok.Setter;
 
 @Getter
 @Setter
 public abstract class Comprobante {
+
+	/**
+	 * Orden en que se propone cobrarlos: primero la emisión más antigua. En la misma fecha, las facturas y después el
+	 * menor número (RF-016).
+	 */
+	public static final Comparator<Comprobante> PRIORIDAD_DE_COBRO = Comparator.comparing(Comprobante::getFechaEmision)
+			.thenComparing(comprobante -> comprobante.tipo() != TipoComprobante.FACTURA)
+			.thenComparing(comprobante -> new BigInteger(comprobante.getNro()));
+
+	private static final int DIAS_DE_PLAZO = 30;
 
 	private String nro;
 	private BigDecimal montoTotal;
@@ -137,6 +150,50 @@ public abstract class Comprobante {
 
 	private boolean estaCompleto() {
 		return nro != null && cuitEmpresa != null && montoTotal != null && descripcion != null;
+	}
+
+	/** Lo que se debe: el total menos lo cobrado, lo retenido y la diferencia aceptada (decisión 004). */
+	public BigDecimal saldo(List<Acreditacion> cobros) {
+		BigDecimal retenido = retenciones.stream().map(Retencion::getImporte).reduce(BigDecimal.ZERO, BigDecimal::add);
+		return montoTotal.subtract(Acreditacion.sumar(cobros)).subtract(retenido).subtract(diferenciaAceptada)
+				.max(BigDecimal.ZERO);
+	}
+
+	/** Vacío si todavía no suma deuda. Vence después de los 30 días corridos (RN-064). */
+	public Optional<EstadoComprobante> estado(List<Acreditacion> cobros, LocalDate hoy) {
+		if (fechaInicioDeuda == null) {
+			return Optional.empty();
+		}
+		if (saldo(cobros).signum() == 0) {
+			return Optional.of(EstadoComprobante.PAGADO);
+		}
+		return Optional.of(hoy.isAfter(fechaInicioPlazo.plusDays(DIAS_DE_PLAZO)) ? EstadoComprobante.VENCIDO
+				: EstadoComprobante.PENDIENTE);
+	}
+
+	/** Comprueba que se le pueda aplicar ese importe, además de lo ya cobrado. */
+	public void verificarCobro(Empresa empresa, BigDecimal importe, List<Acreditacion> cobros) {
+		if (!datosFaltantes(empresa).isEmpty()) {
+			throw new ReglaDeNegocioException("Hay un comprobante sin completar en el reparto. Completá primero sus datos.");
+		}
+		Pago.verificarImporte(importe);
+		if (importe.compareTo(saldo(cobros)) > 0) {
+			throw new ReglaDeNegocioException("Revisá el reparto: " + identificacion() + " debe menos que lo aplicado.");
+		}
+	}
+
+	/** Comprueba que una corrección siga siendo compatible con lo ya cobrado. */
+	public void verificarCorreccion(List<Acreditacion> cobros) {
+		if (cobros.isEmpty()) {
+			return;
+		}
+		if (descripcion == null) {
+			throw new ReglaDeNegocioException("Tiene pagos, así que no puede quedar sin descripción.");
+		}
+		// shortcut: se bloquea el excedente, hasta poder decidir qué hacer con él (RF-024, etapa 4).
+		if (montoTotal.compareTo(Acreditacion.sumar(cobros)) < 0) {
+			throw new ReglaDeNegocioException("El total no puede ser menor que lo ya cobrado.");
+		}
 	}
 
 	/** Lo que falta para completarlo. Hasta que tiene número, los datos de la empresa son los actuales. */

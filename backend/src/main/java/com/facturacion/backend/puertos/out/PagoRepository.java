@@ -17,6 +17,9 @@ public interface PagoRepository {
 
 	Optional<Pago> buscar(Long id);
 
+	/** Todos los pagos por id, ordenados por fecha de pago. */
+	Map<Long, Pago> listar();
+
 	/** Pagos de la empresa por id, ordenados por fecha de pago. */
 	Map<Long, Pago> listar(Long empresaId);
 
