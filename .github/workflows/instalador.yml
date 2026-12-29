@@ -1,0 +1,73 @@
+# Arma el instalador de Windows con Java incluido (RNF-13). Si falla alguna prueba, no se publica (RNF-14).
+# - Al subir una etiqueta como v1.0.0, lo publica en Releases.
+# - A mano, desde la pestaña Actions, solo lo deja para descargar dentro de esa ejecución.
+name: Instalador de Windows
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  armar:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Probar y compilar el frontend
+        working-directory: frontend
+        run: |
+          $ErrorActionPreference = 'Stop'; $PSNativeCommandUseErrorActionPreference = $true
+          npm ci
+          npx ng test --watch=false
+          npx ng build
+
+      - name: Probar y compilar el backend
+        working-directory: backend
+        run: ./mvnw.cmd --batch-mode clean package -Pinstalable
+
+      - name: Armar el instalador
+        run: |
+          $ErrorActionPreference = 'Stop'; $PSNativeCommandUseErrorActionPreference = $true
+          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { '0.0.1' }
+          New-Item -ItemType Directory armado | Out-Null
+          Copy-Item backend/target/backend-0.0.1-SNAPSHOT.jar armado/facturacion.jar
+          jpackage '@instalador/opciones.txt' '@instalador/opciones-windows.txt' --app-version $version
+          Rename-Item (Get-Item instalador-listo/*.exe) "SistemaDeFacturacion-$version.exe"
+
+      - name: Instalarlo y probarlo
+        run: ./instalador/probar.ps1
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: instalador
+          path: instalador-listo/*.exe
+          if-no-files-found: error
+
+  publicar:
+    needs: armar
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: instalador
+      - run: gh release create "$GITHUB_REF_NAME" *.exe --repo "$GITHUB_REPOSITORY" --title "Versión ${GITHUB_REF_NAME#v}" --generate-notes --verify-tag
+        env:
+          GH_TOKEN: ${{ github.token }}

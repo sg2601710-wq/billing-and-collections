@@ -1,0 +1,8 @@
+# Se instala para el usuario, sin pedir permisos de administrador. El identificador no se cambia nunca: con él
+# Windows reconoce que una versión nueva reemplaza a la anterior.
+--type exe
+--icon frontend/public/favicon.ico
+--win-per-user-install
+--win-shortcut
+--win-menu
+--win-upgrade-uuid b98e6049-99b8-4597-840f-c429d18a83ac

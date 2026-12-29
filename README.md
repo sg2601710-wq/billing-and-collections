@@ -31,7 +31,11 @@ The project started with its documentation, which is in `docs/` (in Spanish):
 - [Architecture](docs/arquitectura/arquitectura.md) and [decision records](docs/arquitectura/decisiones)
 - [Class diagram](docs/diagramas/Diagrama%20de%20clases.pdf) and [data model](docs/diagramas/bd.pdf)
 
-## Running it
+## Download
+
+The Windows installer is on the [Releases](../../releases) page. It includes Java.
+
+## Running it from source
 
 You need Java 25 and Node.js. In one terminal:
 

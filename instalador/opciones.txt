@@ -1,0 +1,9 @@
+# Las partes de Java que se incluyen: java.se es toda la biblioteca estándar, jdk.unsupported la usa Spring y
+# jdk.localedata tiene el formato argentino de los importes.
+--name "Sistema de Facturacion"
+--description "Sistema de Facturacion"
+--input armado
+--main-jar facturacion.jar
+--dest instalador-listo
+--add-modules java.se,jdk.unsupported,jdk.localedata,jdk.charsets
+--java-options --enable-native-access=ALL-UNNAMED

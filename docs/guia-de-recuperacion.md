@@ -31,7 +31,7 @@ Los PDF nuevos se copian cada 10 minutos mientras el sistema está abierto, y no
 7. Revisá que estén los últimos comprobantes y cobros, y volvé a cargar los que falten. Abrí algún PDF para comprobar que se copiaron.
 8. Si la computadora es nueva o se reinstaló Windows, creá otra contraseña de aplicación de Google y cargala en «Cuenta de correo». La anterior no se puede descifrar: conviene borrarla desde la cuenta de Google. Si es la misma PC y el mismo usuario, alcanza con copiar `correo.properties` desde la carpeta anterior.
 
-Si se recupera porque falló una actualización, hay que volver a instalar la versión anterior del sistema y usar la copia `facturacion-antes-de-actualizar-….db` en el paso 4.
+Si se recupera porque falló una actualización, hay que desinstalar el sistema, instalar la versión anterior, que está en Releases del repositorio público, y usar la copia `facturacion-antes-de-actualizar-….db` en el paso 4.
 
 ## Probar una copia sin tocar los datos en uso
 
@@ -42,10 +42,10 @@ mkdir C:\prueba-copia
 copy "$env:OneDrive\SistemaFacturacion\copias\facturacion-2026-12-28.db" C:\prueba-copia\facturacion.db
 $env:FACTURACION_CARPETA_DATOS = "C:\prueba-copia"
 $env:FACTURACION_CARPETA_COPIAS = "C:\no-copiar"
-java -jar backend-0.0.1-SNAPSHOT.jar
+& "$env:LOCALAPPDATA\Sistema de Facturacion\Sistema de Facturacion.exe"
 ```
 
-Cambiá la fecha por la de la copia. En <http://127.0.0.1:8081> tienen que verse los datos. El aviso de que no hay copias de seguridad es esperable, porque la segunda variable las desactiva para no mezclarlas con las reales. Al terminar, cerrá esa ventana y borrá `C:\prueba-copia`.
+Cambiá la fecha por la de la copia. Se abre el navegador y tienen que verse los datos. El aviso de que no hay copias de seguridad es esperable, porque la segunda variable las desactiva para no mezclarlas con las reales. Al terminar, apretá «Salir», cerrá PowerShell y borrá `C:\prueba-copia`.
 
 ## Si aparece el aviso de copias en la pantalla inicial
 

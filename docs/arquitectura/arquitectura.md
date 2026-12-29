@@ -66,8 +66,9 @@ Registrar una transferencia distribuida entre dos facturas:
 | [007](decisiones/007-migraciones-de-la-base.md) | Migraciones versionadas de la base | Aceptada |
 | [008](decisiones/008-versiones-y-configuracion-de-sqlite.md) | Versiones y configuración de SQLite | Aceptada |
 | [009](decisiones/009-registro-de-cambios-en-la-base.md) | Registro de cambios con disparadores de SQLite | Aceptada |
+| [010](decisiones/010-instalador-de-windows.md) | Instalador de Windows armado en GitHub | Aceptada |
 
 ## Pendientes
 
 - Probar en Windows la combinación de la decisión 008.
-- Medir las consultas de deuda con el volumen de RNF-05 y los tiempos de RNF-06.
+- Repetir en la PC de uso la medición de RNF-06. En la de desarrollo, con el volumen de RNF-05, las pantallas tardan menos de 1 segundo, generar 200 comprobantes 1 segundo y abrir el sistema 5.

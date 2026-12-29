@@ -31,7 +31,11 @@ El proyecto empezó por la documentación, que está en `docs/`:
 - [Arquitectura](docs/arquitectura/arquitectura.md) y [decisiones](docs/arquitectura/decisiones)
 - [Diagrama de clases](docs/diagramas/Diagrama%20de%20clases.pdf) y [modelo de datos](docs/diagramas/bd.pdf)
 
-## Probarlo
+## Descargarlo
+
+El instalador para Windows está en [Releases](../../releases). Ya incluye Java.
+
+## Probarlo desde el código
 
 Hace falta Java 25 y Node.js. En una terminal:
 

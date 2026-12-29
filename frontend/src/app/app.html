@@ -1,107 +1,123 @@
-<div class="flex min-h-dvh">
-  <nav
-    aria-label="Principal"
-    class="sticky top-0 h-dvh w-60 shrink-0 border-r border-outline-variant bg-surface-low p-4"
-  >
-    <p class="px-3 py-2 font-titulo text-xl/6 font-semibold">Sistema de Facturación</p>
-    <ul class="mt-4 grid gap-1">
-      <li>
-        <a
-          routerLink="/"
-          [routerLinkActiveOptions]="{ exact: true }"
-          routerLinkActive="bg-primary text-on-primary"
-          ariaCurrentWhenActive="page"
-          class="block rounded-sm px-3 py-2 font-semibold transition-colors duration-[120ms] not-aria-[current=page]:hover:bg-surface-high"
-          >Inicio</a
-        >
-      </li>
-      <li>
-        <a
-          routerLink="/comprobantes/generar"
-          routerLinkActive="bg-primary text-on-primary"
-          ariaCurrentWhenActive="page"
-          class="block rounded-sm px-3 py-2 font-semibold transition-colors duration-[120ms] not-aria-[current=page]:hover:bg-surface-high"
-          >Generar comprobantes</a
-        >
-      </li>
-      <li>
-        <a
-          routerLink="/comprobantes"
-          [routerLinkActiveOptions]="{ exact: true }"
-          routerLinkActive="bg-primary text-on-primary"
-          ariaCurrentWhenActive="page"
-          class="block rounded-sm px-3 py-2 font-semibold transition-colors duration-[120ms] not-aria-[current=page]:hover:bg-surface-high"
-          >Comprobantes</a
-        >
-      </li>
-      <li>
-        <a
-          routerLink="/pagos"
-          routerLinkActive="bg-primary text-on-primary"
-          ariaCurrentWhenActive="page"
-          class="block rounded-sm px-3 py-2 font-semibold transition-colors duration-[120ms] not-aria-[current=page]:hover:bg-surface-high"
-          >Pagos</a
-        >
-      </li>
-      <li>
-        <a
-          routerLink="/deuda"
-          routerLinkActive="bg-primary text-on-primary"
-          ariaCurrentWhenActive="page"
-          class="block rounded-sm px-3 py-2 font-semibold transition-colors duration-[120ms] not-aria-[current=page]:hover:bg-surface-high"
-          >Deuda</a
-        >
-      </li>
-      <li>
-        <a
-          routerLink="/reportes"
-          routerLinkActive="bg-primary text-on-primary"
-          ariaCurrentWhenActive="page"
-          class="block rounded-sm px-3 py-2 font-semibold transition-colors duration-[120ms] not-aria-[current=page]:hover:bg-surface-high"
-          >Reportes</a
-        >
-      </li>
-      <li>
-        <a
-          routerLink="/empresas"
-          routerLinkActive="bg-primary text-on-primary"
-          ariaCurrentWhenActive="page"
-          class="block rounded-sm px-3 py-2 font-semibold transition-colors duration-[120ms] not-aria-[current=page]:hover:bg-surface-high"
-          >Empresas</a
-        >
-      </li>
-      <li>
-        <a
-          routerLink="/cheques"
-          routerLinkActive="bg-primary text-on-primary"
-          ariaCurrentWhenActive="page"
-          class="block rounded-sm px-3 py-2 font-semibold transition-colors duration-[120ms] not-aria-[current=page]:hover:bg-surface-high"
-          >Cheques</a
-        >
-      </li>
-      <li>
-        <a
-          routerLink="/bancos"
-          routerLinkActive="bg-primary text-on-primary"
-          ariaCurrentWhenActive="page"
-          class="block rounded-sm px-3 py-2 font-semibold transition-colors duration-[120ms] not-aria-[current=page]:hover:bg-surface-high"
-          >Bancos</a
-        >
-      </li>
-      <li>
-        <a
-          routerLink="/cuenta-de-correo"
-          routerLinkActive="bg-primary text-on-primary"
-          ariaCurrentWhenActive="page"
-          class="block rounded-sm px-3 py-2 font-semibold transition-colors duration-[120ms] not-aria-[current=page]:hover:bg-surface-high"
-          >Cuenta de correo</a
-        >
-      </li>
-    </ul>
-  </nav>
-  <main class="min-w-0 flex-1 p-7">
-    <div class="mx-auto max-w-[1120px]">
-      <router-outlet />
-    </div>
+@if (cerrado()) {
+  <main class="grid min-h-dvh place-content-center p-7 text-center" role="status">
+    <h1 class="text-[1.75rem]/[2.125rem] font-bold tracking-tight">El sistema se cerró</h1>
+    <p class="mt-3">Todo quedó guardado. Ya podés cerrar esta ventana.</p>
+    <p class="mt-1">Para volver a usarlo, abrilo desde el ícono del escritorio.</p>
   </main>
-</div>
+} @else {
+  <div class="flex min-h-dvh">
+    <nav
+      aria-label="Principal"
+      class="sticky top-0 flex h-dvh w-60 shrink-0 flex-col overflow-y-auto border-r border-outline-variant bg-surface-low p-4"
+    >
+      <p class="px-3 py-2 font-titulo text-xl/6 font-semibold">Sistema de Facturación</p>
+      <ul class="mt-4 grid gap-1">
+        <li>
+          <a
+            routerLink="/"
+            [routerLinkActiveOptions]="{ exact: true }"
+            routerLinkActive="bg-primary text-on-primary"
+            ariaCurrentWhenActive="page"
+            class="block rounded-sm px-3 py-2 font-semibold transition-colors duration-[120ms] not-aria-[current=page]:hover:bg-surface-high"
+            >Inicio</a
+          >
+        </li>
+        <li>
+          <a
+            routerLink="/comprobantes/generar"
+            routerLinkActive="bg-primary text-on-primary"
+            ariaCurrentWhenActive="page"
+            class="block rounded-sm px-3 py-2 font-semibold transition-colors duration-[120ms] not-aria-[current=page]:hover:bg-surface-high"
+            >Generar comprobantes</a
+          >
+        </li>
+        <li>
+          <a
+            routerLink="/comprobantes"
+            [routerLinkActiveOptions]="{ exact: true }"
+            routerLinkActive="bg-primary text-on-primary"
+            ariaCurrentWhenActive="page"
+            class="block rounded-sm px-3 py-2 font-semibold transition-colors duration-[120ms] not-aria-[current=page]:hover:bg-surface-high"
+            >Comprobantes</a
+          >
+        </li>
+        <li>
+          <a
+            routerLink="/pagos"
+            routerLinkActive="bg-primary text-on-primary"
+            ariaCurrentWhenActive="page"
+            class="block rounded-sm px-3 py-2 font-semibold transition-colors duration-[120ms] not-aria-[current=page]:hover:bg-surface-high"
+            >Pagos</a
+          >
+        </li>
+        <li>
+          <a
+            routerLink="/deuda"
+            routerLinkActive="bg-primary text-on-primary"
+            ariaCurrentWhenActive="page"
+            class="block rounded-sm px-3 py-2 font-semibold transition-colors duration-[120ms] not-aria-[current=page]:hover:bg-surface-high"
+            >Deuda</a
+          >
+        </li>
+        <li>
+          <a
+            routerLink="/reportes"
+            routerLinkActive="bg-primary text-on-primary"
+            ariaCurrentWhenActive="page"
+            class="block rounded-sm px-3 py-2 font-semibold transition-colors duration-[120ms] not-aria-[current=page]:hover:bg-surface-high"
+            >Reportes</a
+          >
+        </li>
+        <li>
+          <a
+            routerLink="/empresas"
+            routerLinkActive="bg-primary text-on-primary"
+            ariaCurrentWhenActive="page"
+            class="block rounded-sm px-3 py-2 font-semibold transition-colors duration-[120ms] not-aria-[current=page]:hover:bg-surface-high"
+            >Empresas</a
+          >
+        </li>
+        <li>
+          <a
+            routerLink="/cheques"
+            routerLinkActive="bg-primary text-on-primary"
+            ariaCurrentWhenActive="page"
+            class="block rounded-sm px-3 py-2 font-semibold transition-colors duration-[120ms] not-aria-[current=page]:hover:bg-surface-high"
+            >Cheques</a
+          >
+        </li>
+        <li>
+          <a
+            routerLink="/bancos"
+            routerLinkActive="bg-primary text-on-primary"
+            ariaCurrentWhenActive="page"
+            class="block rounded-sm px-3 py-2 font-semibold transition-colors duration-[120ms] not-aria-[current=page]:hover:bg-surface-high"
+            >Bancos</a
+          >
+        </li>
+        <li>
+          <a
+            routerLink="/cuenta-de-correo"
+            routerLinkActive="bg-primary text-on-primary"
+            ariaCurrentWhenActive="page"
+            class="block rounded-sm px-3 py-2 font-semibold transition-colors duration-[120ms] not-aria-[current=page]:hover:bg-surface-high"
+            >Cuenta de correo</a
+          >
+        </li>
+      </ul>
+      <div class="mt-auto pt-4">
+        @if (error()) {
+          <p role="alert" class="mensaje-error mb-3">{{ error() }}</p>
+        }
+        <button type="button" class="boton w-full" [disabled]="cerrando()" (click)="salir()">
+          {{ cerrando() ? 'Cerrando…' : 'Salir' }}
+        </button>
+      </div>
+    </nav>
+    <main class="min-w-0 flex-1 p-7">
+      <div class="mx-auto max-w-[1120px]">
+        <router-outlet />
+      </div>
+    </main>
+  </div>
+}

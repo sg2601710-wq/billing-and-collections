@@ -4,9 +4,20 @@ spring:
   config:
     # Si existe, reemplaza lo de este archivo, como el nombre y la firma reales de quien usa el sistema
     import: optional:file:${facturacion.carpeta-datos}/configuracion.yaml
+  lifecycle:
+    # Lo que se espera al salir para terminar lo que se esté guardando o enviando (RNF-04)
+    timeout-per-shutdown-phase: 90s
+  task:
+    scheduling:
+      shutdown:
+        # La copia de seguridad en curso
+        await-termination: true
+        await-termination-period: 60s
   datasource:
     url: jdbc:sqlite:${facturacion.carpeta-datos}/facturacion.db?foreign_keys=true
   jpa:
+    # Cada operación usa su propia sesión. Compartirla hacía 10 veces más lento generar todo el mes (RNF-06)
+    open-in-view: false
     hibernate:
       ddl-auto: validate
   mail:
@@ -43,6 +54,7 @@ logging:
       total-size-cap: 100MB
 
 server:
+  shutdown: graceful
   # Solo acepta conexiones desde la misma PC (RNF-10)
   address: 127.0.0.1
   port: 8081

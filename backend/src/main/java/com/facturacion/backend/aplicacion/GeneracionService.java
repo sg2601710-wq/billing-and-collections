@@ -12,6 +12,7 @@ import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,10 +27,12 @@ class GeneracionService implements GenerarComprobantes {
 	private final ComprobanteRepository comprobantes;
 
 	@Override
+	@Transactional(readOnly = true)
 	public List<Pendiente> pendientes() {
 		LocalDate hoy = LocalDate.now();
 		List<Pendiente> pendientes = new ArrayList<>();
-		empresas.listar().forEach((empresaId, empresa) -> servicios.listar(empresaId)
+		Map<Long, Map<Long, Servicio>> porEmpresa = servicios.listarPorEmpresa();
+		empresas.listar().forEach((empresaId, empresa) -> porEmpresa.getOrDefault(empresaId, Map.of())
 				.forEach((servicioId, servicio) -> servicio.pendientesDeGenerar(hoy)
 						.forEach(comprobante -> pendientes.add(new Pendiente(empresaId, empresa.getNombre(), servicioId,
 								servicio.getNombre(), servicio.getProximoAjuste(), comprobante)))));
@@ -39,9 +42,12 @@ class GeneracionService implements GenerarComprobantes {
 	}
 
 	@Override
+	@Transactional(readOnly = true)
 	public List<Trabajo> trabajosSinComprobante() {
 		List<Trabajo> trabajos = new ArrayList<>();
-		empresas.listar().forEach((empresaId, empresa) -> servicios.listar(empresaId).forEach((servicioId, servicio) -> {
+		Map<Long, Map<Long, Servicio>> porEmpresa = servicios.listarPorEmpresa();
+		empresas.listar().forEach((empresaId, empresa) -> porEmpresa.getOrDefault(empresaId, Map.of())
+				.forEach((servicioId, servicio) -> {
 			if (servicio.isEsEventual() && !servicio.tieneComprobanteEventual()) {
 				trabajos.add(new Trabajo(empresaId, empresa.getNombre(), empresa.getCuit(), servicioId,
 						servicio.getNombre(), empresa.isEsEventual()));

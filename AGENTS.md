@@ -36,6 +36,7 @@ The repository contains requirements, design materials, and application source c
 - `docs/diagramas/`: class diagrams and their PDF exports.
 - `backend/`: Spring Boot application.
 - `frontend/`: Angular application.
+- `instalador/` and `.github/workflows/`: options and pipeline that build the Windows installer.
 
 Keep frontend and backend responsibilities separate. Do not move business logic into Angular or make the frontend responsible for database access.
 
