@@ -1,6 +1,9 @@
 spring:
   application:
     name: backend
+  config:
+    # Si existe, reemplaza lo de este archivo, como el nombre y la firma reales de quien usa el sistema
+    import: optional:file:${facturacion.carpeta-datos}/configuracion.yaml
   datasource:
     url: jdbc:sqlite:${facturacion.carpeta-datos}/facturacion.db?foreign_keys=true
   jpa:
@@ -26,8 +29,9 @@ facturacion:
   carpeta-datos: ${LOCALAPPDATA:${user.home}}/SistemaFacturacion
   # Windows define OneDrive con la carpeta de la cuenta. Se puede cambiar con FACTURACION_CARPETA_COPIAS
   carpeta-copias: ${OneDrive:}
-  # El que ven los clientes en los correos
+  # El nombre y la imagen JPG que ven los clientes en los correos y en los reportes. Son de ejemplo
   nombre-remitente: ESTUDIO EJEMPLO
+  firma: classpath:correo/firma.jpg
 
 logging:
   file:

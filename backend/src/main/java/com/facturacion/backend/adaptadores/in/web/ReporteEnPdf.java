@@ -22,7 +22,7 @@ import org.apache.pdfbox.pdmodel.font.PDFont;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts.FontName;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
-import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.Resource;
 
 /** La deuda de cada empresa, para enviársela. Cada una empieza en una página nueva (RF-034). */
 final class ReporteEnPdf {
@@ -55,11 +55,11 @@ final class ReporteEnPdf {
 		this.cierre = cierre;
 	}
 
-	static byte[] deudas(List<Deuda> deudas, LocalDate cierre) {
+	static byte[] deudas(List<Deuda> deudas, LocalDate cierre, Resource imagen) {
 		try (PDDocument documento = new PDDocument()) {
 			documento.getDocumentInformation().setTitle("Deuda al " + FECHA.format(cierre));
 			PDImageXObject firma = PDImageXObject.createFromByteArray(documento,
-					new ClassPathResource("correo/firma.jpg").getContentAsByteArray(), "firma");
+					imagen.getContentAsByteArray(), "firma");
 			ReporteEnPdf reporte = new ReporteEnPdf(documento, cierre);
 			for (Deuda deuda : deudas) {
 				reporte.empresa(deuda, firma);

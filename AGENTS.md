@@ -28,9 +28,6 @@ The repository contains requirements, design materials, and application source c
   - `reglas-de-negocio.md`: documented business rules, identified by RN.
   - `requerimientos-funcionales.md`: expected behavior, acceptance criteria, related rules, pending decisions, and discrepancies, organized by RF. Check the approval status recorded in the document.
   - `requerimientos-no-funcionales.md`: usability, performance, integrity, security, and operational requirements with verifiable criteria and pending decisions, organized by RNF.
-- `docs/Elicitación/`: original elicitation materials and workflow references.
-  - `descripción de necesidades.docx`: original statement of needs and context for the specification.
-  - Excel workbooks: reference material for existing accounting workflows. Only billing-related information is in scope; expense-management sections are not part of this application unless explicitly requested.
 - `docs/arquitectura/`: architecture and decision records. Read `arquitectura.md` before creating or changing backend code.
   - `arquitectura.md`: layers, allowed dependencies, folder structure, and pending definitions.
   - `decisiones/`: one record per decision, with its status, alternatives, and consequences.
@@ -44,9 +41,11 @@ Do not modify requirements, existing diagrams, or reference documents unless the
 
 When creating or changing files, follow the existing project structure. Do not introduce additional top-level modules or projects without explaining why they are necessary.
 
+This repository is public. Never add real companies, people, CUITs, email addresses, amounts, or client documents to code, tests, documentation, screenshots, or commit messages. Use invented examples.
+
 ## Working Guidelines for AI Agents
 
-- Before implementing a feature, read the relevant RF, its acceptance criteria, and the referenced RN alongside the existing code and related diagrams. Use the original elicitation materials for context.
+- Before implementing a feature, read the relevant RF, its acceptance criteria, and the referenced RN alongside the existing code and related diagrams.
 - Respect the approval status of the specification and its pending decisions. If an unresolved discrepancy affects the task, identify the relevant RF and RN and clarify the intended behavior before implementing that part.
 - For broad or ambiguous tasks, first summarize the understanding of the requirement and identify unresolved questions.
 - For architectural decisions, explain alternatives and trade-offs before making significant changes.

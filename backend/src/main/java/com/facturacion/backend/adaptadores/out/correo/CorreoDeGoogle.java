@@ -24,7 +24,7 @@ import java.util.Properties;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
-import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.Resource;
 import org.springframework.mail.MailAuthenticationException;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
@@ -40,17 +40,19 @@ class CorreoDeGoogle implements Correo {
 	private static final String CLAVE_RECHAZADA = "Google no aceptó la cuenta o la contraseña de aplicación.";
 
 	/** La imagen va dentro del correo, para que se vea sin descargar nada de internet. */
-	private static final String FIRMA = "<br><br><img src=\"cid:firma\" width=\"648\" style=\"max-width:100%;height:auto\""
-			+ " alt=\"Estudio Ejemplo, Servicios Integrales\">";
+	private static final String FIRMA = "<br><br><img src=\"cid:firma\" width=\"648\" style=\"max-width:100%%;height:auto\""
+			+ " alt=\"%s\">";
 
 	private final JavaMailSenderImpl servidor;
 	private final String nombreDelRemitente;
+	private final Resource firma;
 	private final Path archivo;
 
 	CorreoDeGoogle(JavaMailSenderImpl servidor, @Value("${facturacion.nombre-remitente}") String nombreDelRemitente,
-			@Value("${facturacion.carpeta-datos}") Path carpetaDeDatos) {
+			@Value("${facturacion.firma}") Resource firma, @Value("${facturacion.carpeta-datos}") Path carpetaDeDatos) {
 		this.servidor = servidor;
 		this.nombreDelRemitente = nombreDelRemitente;
+		this.firma = firma;
 		archivo = carpetaDeDatos.resolve("correo.properties");
 	}
 
@@ -143,8 +145,9 @@ class CorreoDeGoogle implements Correo {
 			datos.setTo(direccion);
 			datos.setSubject(asunto);
 			// La versión sin formato es para los programas que no muestran HTML.
-			datos.setText(texto, HtmlUtils.htmlEscape(texto, "UTF-8").replace("\n", "<br>") + FIRMA);
-			datos.addInline("firma", "firma.jpg", new ClassPathResource("correo/firma.jpg"), "image/jpeg");
+			datos.setText(texto, HtmlUtils.htmlEscape(texto, "UTF-8").replace("\n", "<br>")
+					+ FIRMA.formatted(HtmlUtils.htmlEscape(nombreDelRemitente, "UTF-8")));
+			datos.addInline("firma", "firma.jpg", firma, "image/jpeg");
 			datos.addAttachment(nombreDelPdf, new ByteArrayResource(pdf), "application/pdf");
 		} catch (MessagingException | UnsupportedEncodingException error) {
 			throw new IllegalStateException(error);

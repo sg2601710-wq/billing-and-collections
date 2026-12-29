@@ -8,7 +8,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,13 +18,18 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** Los archivos que se descargan desde «Reportes» (RF-033 y RF-034). */
 @RestController
-@RequiredArgsConstructor
 class ReporteController {
 
 	private static final MediaType EXCEL = MediaType
 			.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 
 	private final GestionarComprobantes comprobantes;
+	private final Resource firma;
+
+	ReporteController(GestionarComprobantes comprobantes, @Value("${facturacion.firma}") Resource firma) {
+		this.comprobantes = comprobantes;
+		this.firma = firma;
+	}
 
 	/** @param empresaId falta para incluir a todas las que deben */
 	@GetMapping("/api/reportes/deudas.xlsx")
@@ -34,7 +40,7 @@ class ReporteController {
 	/** @param empresaId falta para incluir a todas las que deben */
 	@GetMapping("/api/reportes/deudas.pdf")
 	ResponseEntity<byte[]> deudasEnPdf(@RequestParam LocalDate cierre, @RequestParam(required = false) Long empresaId) {
-		return archivo(MediaType.APPLICATION_PDF, ReporteEnPdf.deudas(deudas(cierre, empresaId), cierre));
+		return archivo(MediaType.APPLICATION_PDF, ReporteEnPdf.deudas(deudas(cierre, empresaId), cierre, firma));
 	}
 
 	private List<Deuda> deudas(LocalDate cierre, Long empresaId) {

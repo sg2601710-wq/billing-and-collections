@@ -19,6 +19,14 @@ Corre todas las pruebas y, si pasan, deja `backend/target/backend-0.0.1-SNAPSHOT
 - [ ] Comprobar que OneDrive tenga la sesión iniciada y esté sincronizando.
 - [ ] Instalar Java 25 de 64 bits, por ejemplo Eclipse Temurin.
 
+- [ ] Poner el nombre y la firma reales, que no están en el repositorio. En `%LOCALAPPDATA%\SistemaFacturacion` (crear la carpeta si no existe) guardar la imagen como `firma.jpg` y, con el Bloc de notas, este texto como `configuracion.yaml`. Sin esto, los correos y los reportes salen con los datos de ejemplo:
+
+  ```yaml
+  facturacion:
+    nombre-remitente: NOMBRE Y APELLIDO
+    firma: file:${facturacion.carpeta-datos}/firma.jpg
+  ```
+
 ## 3. Probar
 
 En PowerShell, dentro de `C:\prueba`:
@@ -36,6 +44,9 @@ En PowerShell, dentro de `C:\prueba`:
 - [ ] **PDF.** Adjuntar un PDF a un comprobante y abrirlo. A los 10 minutos tiene que estar en `%OneDrive%\SistemaFacturacion\copias\pdf`.
 - [ ] **Clave de correo.** En «Cuenta de correo», cargar la cuenta de Gmail y su contraseña de aplicación. Se necesita la verificación en dos pasos. Tiene que decir que Google la aceptó. Abrir `%LOCALAPPDATA%\SistemaFacturacion\correo.properties` con el Bloc de notas: la clave no se tiene que poder leer.
 - [ ] **Envío.** Cerrar y volver a abrir el sistema, y enviar el PDF a un correo propio. Comprobar que llegue con el archivo adjunto.
+- [ ] **Firma.** El correo recibido y el PDF de «Reportes» tienen que mostrar el nombre y la firma reales.
+- [ ] **Carga de varios PDF.** Con facturas de ARCA y recibos reales, comprobar que cada uno se asocie a su comprobante.
+- [ ] **Reportes.** Descargar los dos Excel y abrirlos con Microsoft Excel.
 - [ ] **Recuperación.** Seguir «Probar una copia sin tocar los datos en uso» de la [guía de recuperación](guia-de-recuperacion.md). La copia de hoy se hizo al arrancar: para que incluya los datos cargados, borrarla y volver a abrir el sistema antes de probar.
 
 Si algo falla, el detalle está en `%LOCALAPPDATA%\SistemaFacturacion\registro\facturacion.log`.
