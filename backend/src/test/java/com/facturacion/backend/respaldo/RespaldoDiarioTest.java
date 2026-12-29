@@ -3,10 +3,14 @@ package com.facturacion.backend.respaldo;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class RespaldoDiarioTest {
 
@@ -27,5 +31,19 @@ class RespaldoDiarioTest {
 	void siSeUsaPocoConservaLasUltimasTreinta() {
 		List<LocalDate> semanales = Stream.iterate(HOY, dia -> dia.minusWeeks(1)).limit(30).toList();
 		assertEquals(List.of(), RespaldoDiario.vencidas(semanales, HOY));
+	}
+
+	@Test
+	void copiaLosPdfNuevosYLosQueCambiaron(@TempDir Path carpeta) throws IOException {
+		Path origen = Files.createDirectory(carpeta.resolve("pdf"));
+		Path destino = carpeta.resolve("copia");
+		Files.writeString(origen.resolve("1.pdf"), "uno");
+		Files.writeString(origen.resolve("2.pdf"), "dos");
+		RespaldoDiario.copiarPdf(origen, destino);
+		Files.delete(origen.resolve("1.pdf"));
+		Files.writeString(origen.resolve("2.pdf"), "otro");
+		RespaldoDiario.copiarPdf(origen, destino);
+		assertEquals("uno", Files.readString(destino.resolve("1.pdf")));
+		assertEquals("otro", Files.readString(destino.resolve("2.pdf")));
 	}
 }

@@ -33,6 +33,9 @@ En PowerShell, dentro de `C:\prueba`:
 - [ ] **Guardado.** Cargar una empresa con tildes y eñes, un servicio, un comprobante y un cobro. Cerrar la ventana de PowerShell, volver a ejecutar el sistema y comprobar que sigue todo.
 - [ ] **Recarga.** En la pantalla Empresas, apretar F5: tiene que volver a la misma pantalla.
 - [ ] **Copia.** En `%OneDrive%\SistemaFacturacion\copias` tiene que estar la copia de hoy, y también en onedrive.com. En Inicio no tiene que aparecer el aviso de copias.
+- [ ] **PDF.** Adjuntar un PDF a un comprobante y abrirlo. A los 10 minutos tiene que estar en `%OneDrive%\SistemaFacturacion\copias\pdf`.
+- [ ] **Clave de correo.** En «Cuenta de correo», cargar la cuenta de Gmail y su contraseña de aplicación. Se necesita la verificación en dos pasos. Tiene que decir que Google la aceptó. Abrir `%LOCALAPPDATA%\SistemaFacturacion\correo.properties` con el Bloc de notas: la clave no se tiene que poder leer.
+- [ ] **Envío.** Cerrar y volver a abrir el sistema, y enviar el PDF a un correo propio. Comprobar que llegue con el archivo adjunto.
 - [ ] **Recuperación.** Seguir «Probar una copia sin tocar los datos en uso» de la [guía de recuperación](guia-de-recuperacion.md). La copia de hoy se hizo al arrancar: para que incluya los datos cargados, borrarla y volver a abrir el sistema antes de probar.
 
 Si algo falla, el detalle está en `%LOCALAPPDATA%\SistemaFacturacion\registro\facturacion.log`.

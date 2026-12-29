@@ -1,6 +1,7 @@
 package com.facturacion.backend.puertos.out;
 
 import com.facturacion.backend.dominio.Comprobante;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -23,6 +24,9 @@ public interface ComprobanteRepository {
 
 	/** Como mucho una factura y un recibo, que se numeran por separado. */
 	Map<Long, Comprobante> listarPorNumero(String nro);
+
+	/** Los de todos sus PDF guardados, del más viejo al actual. Dan nombre a cada archivo. */
+	List<Long> idsDePdf(Long id);
 
 	void eliminar(Long id);
 

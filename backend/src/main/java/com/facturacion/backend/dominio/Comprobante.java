@@ -4,10 +4,15 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import lombok.Getter;
 import lombok.Setter;
@@ -284,6 +289,131 @@ public abstract class Comprobante {
 		if (descripcion == null && (!cobros.isEmpty() || !retenciones.isEmpty())) {
 			throw new ReglaDeNegocioException("Tiene pagos, así que no puede quedar sin descripción.");
 		}
+	}
+
+	/** El único que se puede abrir y enviar (RF-013). */
+	public Optional<ArchivoPDF> pdfActual() {
+		return archivosPDF.isEmpty() ? Optional.empty() : Optional.of(archivosPDF.getLast());
+	}
+
+	/** Si ya tenía uno lo reemplaza, y el nuevo queda pendiente de envío (RF-013). */
+	public void adjuntarPdf(String nombre, LocalDateTime ahora) {
+		if (nombre == null || nombre.isBlank()) {
+			throw new ReglaDeNegocioException("El archivo no tiene nombre. Elegí otro.");
+		}
+		archivosPDF.add(new ArchivoPDF(nombre.replaceAll("\\p{Cntrl}", "").strip(), ahora));
+	}
+
+	/**
+	 * Los que cuentan para saber si está enviado: del PDF actual y a la empresa actual. Una marca externa sin PDF vale
+	 * hasta que se reemplace el primero.
+	 */
+	public List<EnvioPDF> enviosVigentes() {
+		List<EnvioPDF> vigentes = new ArrayList<>();
+		for (EnvioPDF envio : enviosPDF) {
+			if (esReapertura(envio)) {
+				vigentes.clear();
+			} else if (envio.getArchivoPDF() == null ? archivosPDF.size() <= 1
+					: envio.getArchivoPDF() == archivosPDF.getLast()) {
+				vigentes.add(envio);
+			}
+		}
+		return vigentes;
+	}
+
+	private static boolean esReapertura(EnvioPDF envio) {
+		return !envio.isFueEnviado() && envio.getEmail() == null;
+	}
+
+	/** Las direcciones que siguen sin recibirlo, con el último motivo (RN-125 y RN-127). */
+	public Map<String, String> correosFallidos() {
+		Map<String, String> fallidos = new LinkedHashMap<>();
+		List<EnvioPDF> vigentes = enviosVigentes();
+		vigentes.stream().filter(envio -> !envio.isFueEnviado())
+				.forEach(envio -> fallidos.put(envio.getEmail(), envio.getMotivoFallo()));
+		vigentes.stream().filter(EnvioPDF::isFueEnviado).forEach(envio -> fallidos.remove(envio.getEmail()));
+		return fallidos;
+	}
+
+	public boolean estaEnviado() {
+		return enviosVigentes().stream().anyMatch(EnvioPDF::isFueEnviado) && correosFallidos().isEmpty();
+	}
+
+	/** Los fallidos o, si todavía no se envió, todos los contactos (RN-121 y RN-126). */
+	public List<String> destinatariosPropuestos(Empresa empresa) {
+		Map<String, String> fallidos = correosFallidos();
+		return empresa.getEmails().stream()
+				.filter(email -> fallidos.isEmpty() ? !estaEnviado() : fallidos.containsKey(email)).toList();
+	}
+
+	/** Comprueba que se pueda enviar a esas direcciones desde el sistema (RF-013). */
+	public void verificarEnvio(Empresa empresa, Collection<String> emails) {
+		if (!datosFaltantes(empresa).isEmpty()) {
+			throw new ReglaDeNegocioException("Antes de enviarlo, completá los datos del comprobante.");
+		}
+		if (archivosPDF.isEmpty()) {
+			throw new ReglaDeNegocioException("Falta adjuntar el PDF. Adjuntalo y volvé a enviar.");
+		}
+		if (empresa.getEmails().isEmpty()) {
+			throw new ReglaDeNegocioException("«" + empresa.getNombre()
+					+ "» no tiene correos. Cargalos en Empresas, o enviá el PDF por fuera del sistema y marcalo como enviado.");
+		}
+		if (estaEnviado()) {
+			throw new ReglaDeNegocioException("Ya está enviado. Si te piden otra copia, mandala por fuera del sistema.");
+		}
+		if (emails.isEmpty()) {
+			throw new ReglaDeNegocioException("Elegí al menos un correo.");
+		}
+		if (!empresa.getEmails().containsAll(emails)) {
+			throw new ReglaDeNegocioException("Los correos de la empresa cambiaron. Actualizá la pantalla.");
+		}
+	}
+
+	/** @param motivoFallo falta si se envió bien */
+	public void registrarEnvio(ArchivoPDF archivo, String email, String motivoFallo, LocalDateTime ahora) {
+		enviosPDF.add(new EnvioPDF(archivo, motivoFallo == null, ahora, motivoFallo, false, email));
+	}
+
+	/** Si hay fallos se resuelve cada dirección. Si no, se marca el comprobante entero, sin dirección (RF-013). */
+	public void marcarEnvioExterno(String email, LocalDateTime ahora) {
+		if (estaEnviado()) {
+			throw new ReglaDeNegocioException("Ya figura como enviado. Actualizá la pantalla.");
+		}
+		Map<String, String> fallidos = correosFallidos();
+		if (fallidos.isEmpty() ? email != null : !fallidos.containsKey(email)) {
+			throw new ReglaDeNegocioException("El envío cambió. Actualizá la pantalla.");
+		}
+		enviosPDF.add(new EnvioPDF(pdfActual().orElse(null), true, ahora, null, true, email));
+	}
+
+	/** Lo que la marca había resuelto vuelve a quedar pendiente. */
+	public void quitarEnvioExterno(String email) {
+		List<EnvioPDF> marcas = enviosVigentes().stream()
+				.filter(envio -> envio.isEsExterno() && Objects.equals(envio.getEmail(), email)).toList();
+		if (marcas.isEmpty()) {
+			throw new ReglaDeNegocioException("Esa marca ya no está. Actualizá la pantalla.");
+		}
+		enviosPDF.removeAll(marcas);
+	}
+
+	/**
+	 * Al cambiar de empresa queda pendiente para los contactos de la nueva, y conserva el historial (RF-013). Se anota
+	 * como un envío sin dirección que no salió.
+	 */
+	public void reabrirEnvio(LocalDateTime ahora) {
+		if (!enviosVigentes().isEmpty()) {
+			enviosPDF.add(new EnvioPDF(null, false, ahora, "Cambió la empresa", false, null));
+		}
+	}
+
+	/** Pasa lo pendiente a la dirección corregida (RN-129). Devuelve si tenía algo pendiente con la anterior. */
+	public boolean corregirCorreo(String anterior, String nuevo) {
+		if (!correosFallidos().containsKey(anterior)) {
+			return false;
+		}
+		enviosVigentes().stream().filter(envio -> !envio.isFueEnviado() && envio.getEmail().equals(anterior))
+				.forEach(envio -> envio.setEmail(nuevo));
+		return true;
 	}
 
 	/** Lo que falta para completarlo. Hasta que tiene número, los datos de la empresa son los actuales. */

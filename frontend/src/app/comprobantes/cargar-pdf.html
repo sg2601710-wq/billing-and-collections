@@ -1,0 +1,144 @@
+<a routerLink="/comprobantes" class="font-semibold text-primary underline">Volver a Comprobantes</a>
+<h1 class="mt-2 text-[1.75rem]/[2.125rem] font-bold tracking-tight">Cargar varios PDF</h1>
+<p class="mt-1 max-w-2xl">
+  Elegí los PDF de las facturas y los recibos. El sistema lee el tipo, el número y el CUIT de cada
+  uno y lo adjunta al comprobante que corresponde. Los comprobantes ya tienen que estar cargados con
+  su número.
+</p>
+
+@if (errorDeCarga(); as error) {
+  <p role="alert" class="mensaje-error mt-4">{{ error }}</p>
+}
+
+<input
+  #archivos
+  type="file"
+  multiple
+  accept="application/pdf,.pdf"
+  class="hidden"
+  aria-label="Archivos PDF"
+  (change)="cargar(archivos)"
+/>
+<button
+  type="button"
+  class="boton boton-primario mt-4"
+  [disabled]="avance() !== null"
+  (click)="archivos.click()"
+>
+  {{ avance() ? 'Cargando…' : 'Elegir PDF' }}
+</button>
+
+<p role="status" class="mt-4">
+  @if (avance(); as avance) {
+    Leyendo {{ avance.hechos + 1 }} de {{ avance.total }}…
+  } @else if (asociados().length || sinAsociar().length) {
+    {{
+      asociados().length === 1
+        ? 'Se adjuntó 1 PDF.'
+        : 'Se adjuntaron ' + asociados().length + ' PDF.'
+    }}
+    {{
+      sinAsociar().length === 0
+        ? 'No falta ninguno.'
+        : sinAsociar().length === 1
+          ? 'Falta 1, que tenés que cargar a mano.'
+          : 'Faltan ' + sinAsociar().length + ', que tenés que cargar a mano.'
+    }}
+  }
+</p>
+
+@if (sinAsociar().length) {
+  <section class="mt-6" aria-labelledby="titulo-sin-asociar">
+    <h2 id="titulo-sin-asociar" class="text-xl font-semibold">Faltan cargar</h2>
+    <p class="mt-1">Indicá de qué comprobante es cada uno.</p>
+    <ul class="mt-3 grid gap-3">
+      @for (pendiente of sinAsociar(); track pendiente.archivo) {
+        @let nombre = pendiente.archivo.name;
+        @let comprobante = elegido(pendiente);
+        <li class="rounded-sm border border-outline-variant bg-surface-lowest px-4 py-3">
+          <p class="font-semibold wrap-anywhere">{{ nombre }}</p>
+          <p class="text-error">{{ pendiente.motivo }}</p>
+          <div class="mt-2 flex flex-wrap items-end gap-3">
+            <div>
+              <label [for]="'tipo-' + $index" class="font-semibold">Tipo</label>
+              <select
+                #tipo
+                [id]="'tipo-' + $index"
+                class="campo mt-1 block"
+                (change)="cambiar(pendiente.archivo, { tipo: $any(tipo.value) })"
+              >
+                <option value="FACTURA" [selected]="pendiente.tipo === 'FACTURA'">Factura</option>
+                <option value="RECIBO" [selected]="pendiente.tipo === 'RECIBO'">Recibo</option>
+              </select>
+            </div>
+            <div>
+              <label [for]="'nro-' + $index" class="font-semibold">Número</label>
+              <input
+                #nro
+                [id]="'nro-' + $index"
+                inputmode="numeric"
+                autocomplete="off"
+                class="campo mt-1 block"
+                [value]="pendiente.nro"
+                (input)="cambiar(pendiente.archivo, { nro: nro.value })"
+              />
+            </div>
+            <button
+              type="button"
+              class="boton"
+              [disabled]="!comprobante || adjuntando() !== null || avance() !== null"
+              [attr.aria-label]="(comprobante?.pdf ? 'Reemplazar con ' : 'Adjuntar ') + nombre"
+              (click)="adjuntar(pendiente, comprobante!)"
+            >
+              {{
+                adjuntando() === pendiente.archivo
+                  ? 'Adjuntando…'
+                  : comprobante?.pdf
+                    ? 'Reemplazar PDF'
+                    : 'Adjuntar'
+              }}
+            </button>
+            <button
+              type="button"
+              class="boton"
+              [disabled]="adjuntando() !== null"
+              [attr.aria-label]="'No cargar ' + nombre"
+              (click)="quitar(pendiente.archivo)"
+            >
+              No cargar
+            </button>
+          </div>
+          <p role="status" class="mt-2 wrap-anywhere">
+            @if (comprobante) {
+              Es de {{ comprobante.empresa }}, {{ comprobante.servicio }}.
+              @if (comprobante.pdf) {
+                Ya tiene «{{ comprobante.pdf }}». Si lo reemplazás, queda pendiente de envío.
+              }
+            } @else if (pendiente.nro.trim()) {
+              No hay ningún comprobante con ese tipo y número.
+            }
+          </p>
+        </li>
+      }
+    </ul>
+  </section>
+}
+
+@if (asociados().length) {
+  <section class="mt-6" aria-labelledby="titulo-asociados">
+    <h2 id="titulo-asociados" class="text-xl font-semibold">Adjuntados</h2>
+    <p class="mt-1">
+      Todavía no se enviaron. Podés hacerlo desde
+      <a routerLink="/comprobantes/enviar" class="font-semibold text-primary underline"
+        >Enviar varios PDF</a
+      >.
+    </p>
+    <ul class="mt-3 grid gap-2">
+      @for (asociado of asociados(); track $index) {
+        <li class="wrap-anywhere">
+          <span class="font-semibold">{{ asociado.comprobante }}</span>: {{ asociado.archivo }}
+        </li>
+      }
+    </ul>
+  </section>
+}

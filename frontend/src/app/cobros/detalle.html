@@ -43,7 +43,12 @@
   @if (!comprobante.estado) {
     <p class="mt-6">
       Falta completarlo, así que todavía no suma deuda. Completalo desde
-      <a routerLink="/comprobantes" class="font-semibold text-primary underline">Comprobantes</a>.
+      <a
+        routerLink="/comprobantes"
+        [queryParams]="{ mostrar: 'incompletos' }"
+        class="font-semibold text-primary underline"
+        >Comprobantes</a
+      >.
     </p>
   } @else {
     @if (comprobante.excedente) {
@@ -294,6 +299,13 @@
       </section>
     }
   }
+
+  <app-pdf-y-correo
+    [empresaId]="comprobante.empresaId"
+    [comprobanteId]="comprobante.id!"
+    [completo]="!comprobante.faltantes.length"
+    (avisado)="aviso.set($event)"
+  />
 
   @switch (abierto()) {
     @case ('cobro') {

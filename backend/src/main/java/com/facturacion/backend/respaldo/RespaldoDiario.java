@@ -24,7 +24,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Copia la base una vez por día en la carpeta de OneDrive, que la sube a la nube (RNF-15). */
+/** Copia la base una vez por día y los PDF nuevos en la carpeta de OneDrive, que los sube a la nube (RNF-15). */
 @Slf4j
 @RestController
 class RespaldoDiario {
@@ -34,11 +34,14 @@ class RespaldoDiario {
 	private static final String NOMBRE = "facturacion-\\d{4}-\\d{2}-\\d{2}\\.db";
 
 	private final DataSource base;
+	private final Path pdf;
 	private final String carpetaDeOneDrive;
 	private volatile String problema;
 
-	RespaldoDiario(DataSource base, @Value("${facturacion.carpeta-copias}") String carpetaDeOneDrive) {
+	RespaldoDiario(DataSource base, @Value("${facturacion.carpeta-datos}") Path carpetaDeDatos,
+			@Value("${facturacion.carpeta-copias}") String carpetaDeOneDrive) {
 		this.base = base;
+		this.pdf = carpetaDeDatos.resolve("pdf");
 		this.carpetaDeOneDrive = carpetaDeOneDrive;
 	}
 
@@ -66,6 +69,7 @@ class RespaldoDiario {
 			if (Files.notExists(copia(carpeta, hoy))) {
 				copiar(base, copia(carpeta, hoy));
 			}
+			copiarPdf(pdf, carpeta.resolve("pdf"));
 			problema = null;
 		} catch (IOException | SQLException error) {
 			informar("No se pudo hacer la copia de seguridad de hoy. Se vuelve a intentar solo. Si el aviso sigue,"
@@ -90,6 +94,30 @@ class RespaldoDiario {
 			archivo.force(true);
 		}
 		Files.move(temporal, destino, StandardCopyOption.ATOMIC_MOVE);
+	}
+
+	/**
+	 * Los que faltan o cambiaron. Después de recuperar una copia vieja, un número de archivo se puede volver a usar para
+	 * otro PDF. Los borrados se conservan, porque una copia anterior de la base los puede necesitar.
+	 */
+	static void copiarPdf(Path origen, Path destino) throws IOException {
+		if (Files.notExists(origen)) {
+			return;
+		}
+		Files.createDirectories(destino);
+		List<Path> archivos;
+		try (Stream<Path> todos = Files.list(origen)) {
+			archivos = todos.filter(archivo -> archivo.toString().endsWith(".pdf")).toList();
+		}
+		for (Path archivo : archivos) {
+			Path copia = destino.resolve(archivo.getFileName());
+			if (Files.notExists(copia) || Files.size(copia) != Files.size(archivo)
+					|| !Files.getLastModifiedTime(copia).equals(Files.getLastModifiedTime(archivo))) {
+				Path temporal = destino.resolve(archivo.getFileName() + ".tmp");
+				Files.copy(archivo, temporal, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+				Files.move(temporal, copia, StandardCopyOption.ATOMIC_MOVE);
+			}
+		}
 	}
 
 	private static void borrarViejas(Path carpeta, LocalDate hoy) {

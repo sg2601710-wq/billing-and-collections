@@ -1,0 +1,222 @@
+<section class="mt-8" aria-labelledby="titulo-pdf">
+  <h2 id="titulo-pdf" class="text-xl font-semibold">PDF y correo</h2>
+
+  @if (error()) {
+    <p role="alert" class="mensaje-error mt-3">{{ error() }}</p>
+  }
+
+  @if (envios.error()) {
+    <div role="alert" class="mensaje-error mt-3 flex items-center justify-between gap-4">
+      <p>{{ errorDeCarga() }}</p>
+      <button type="button" class="boton shrink-0" (click)="envios.reload()">
+        Volver a intentar
+      </button>
+    </div>
+  } @else if (!envios.hasValue()) {
+    <p role="status" class="mt-3">Cargando los envíos…</p>
+  } @else {
+    @let actual = envios.value();
+    <div class="mt-3 rounded-sm border border-outline-variant bg-surface-lowest px-4 py-3">
+      <div class="flex items-start justify-between gap-4">
+        <div class="wrap-anywhere">
+          @if (actual.pdf) {
+            <a
+              [href]="urlDelPdf()"
+              target="_blank"
+              rel="noopener"
+              class="font-semibold text-primary underline"
+              >Abrir {{ actual.pdf }}</a
+            >
+            <span class="block text-on-surface-variant"
+              >Adjuntado el {{ fechaYHora(actual.cargado!) }}</span
+            >
+          } @else {
+            Todavía no tiene PDF.
+          }
+        </div>
+        <input
+          #archivo
+          type="file"
+          accept="application/pdf,.pdf"
+          class="hidden"
+          aria-label="Archivo PDF"
+          (change)="adjuntar(archivo)"
+        />
+        <button
+          type="button"
+          class="boton shrink-0"
+          [disabled]="enCurso() !== null"
+          (click)="archivo.click()"
+        >
+          {{
+            enCurso() === 'adjuntar'
+              ? 'Adjuntando…'
+              : actual.pdf
+                ? 'Reemplazar PDF'
+                : 'Adjuntar PDF'
+          }}
+        </button>
+      </div>
+
+      <p class="mt-4">
+        @if (actual.enviado) {
+          <span class="insignia bg-success-container text-on-success-container">Enviado</span>
+          Si te piden otra copia, mandala por fuera del sistema.
+        } @else {
+          <span class="insignia bg-surface-high">Pendiente de envío</span>
+        }
+      </p>
+
+      @if (!actual.enviado) {
+        @if (actual.destinatarios.length) {
+          <fieldset class="mt-3">
+            <legend class="font-semibold">Enviar a</legend>
+            <ul class="mt-1 grid gap-2">
+              @for (destinatario of actual.destinatarios; track destinatario.correo) {
+                <li class="flex items-start justify-between gap-4">
+                  <div class="wrap-anywhere">
+                    @if (destinatario.contacto) {
+                      <label class="flex cursor-pointer items-center gap-2">
+                        <input
+                          #casilla
+                          type="checkbox"
+                          class="size-5 shrink-0 accent-primary"
+                          [checked]="elegidos().includes(destinatario.correo)"
+                          (change)="elegir(destinatario.correo, casilla.checked)"
+                        />
+                        {{ destinatario.correo }}
+                      </label>
+                    } @else {
+                      <p>{{ destinatario.correo }} (ya no es un correo de la empresa)</p>
+                    }
+                    @if (destinatario.fallo) {
+                      <p class="text-error">No se envió: {{ destinatario.fallo }}</p>
+                    }
+                  </div>
+                  @if (destinatario.fallo) {
+                    <div class="flex shrink-0 gap-2">
+                      <button
+                        type="button"
+                        class="boton"
+                        [disabled]="enCurso() !== null"
+                        [attr.aria-label]="'Corregir correo ' + destinatario.correo"
+                        (click)="aCorregir.set(destinatario.correo)"
+                      >
+                        Corregir correo
+                      </button>
+                      <button
+                        type="button"
+                        class="boton"
+                        [disabled]="enCurso() !== null"
+                        [attr.aria-label]="'Lo envié por fuera a ' + destinatario.correo"
+                        (click)="marcarExterno(destinatario.correo, true)"
+                      >
+                        Lo envié por fuera
+                      </button>
+                    </div>
+                  }
+                </li>
+              }
+            </ul>
+          </fieldset>
+        } @else {
+          <p class="mt-3">
+            La empresa no tiene correos. Cargalos en
+            <a routerLink="/empresas" class="font-semibold text-primary underline">Empresas</a>, o
+            enviá el PDF por fuera del sistema y marcalo acá.
+          </p>
+        }
+        @if (!completo()) {
+          <p class="mt-3">Para enviarlo desde el sistema, primero completá sus datos.</p>
+        } @else if (!actual.pdf) {
+          <p class="mt-3">Para enviarlo desde el sistema, primero adjuntá el PDF.</p>
+        } @else if (faltaCuenta()) {
+          <p class="mt-3">
+            Para enviarlo desde el sistema, primero hay que configurar la
+            <a routerLink="/cuenta-de-correo" class="font-semibold text-primary underline"
+              >cuenta de correo</a
+            >.
+          </p>
+        }
+        <div class="mt-4 flex flex-wrap gap-3">
+          @if (completo() && actual.pdf && !faltaCuenta() && actual.destinatarios.length) {
+            <button
+              type="button"
+              class="boton boton-primario"
+              [disabled]="enCurso() !== null || !elegidos().length"
+              (click)="enviar()"
+            >
+              {{ enCurso() === 'enviar' ? 'Enviando…' : 'Enviar PDF' }}
+            </button>
+          }
+          @if (!fallidos().length) {
+            <button
+              type="button"
+              class="boton"
+              [disabled]="enCurso() !== null"
+              (click)="marcarExterno(null, true)"
+            >
+              Marcar como enviado por fuera
+            </button>
+          }
+        </div>
+      }
+
+      @if (actual.historial.length) {
+        <h3 class="mt-4 font-semibold">Envíos</h3>
+        <ul class="mt-1 grid gap-2">
+          @for (envio of actual.historial; track $index) {
+            <li class="flex items-start justify-between gap-4">
+              <p class="wrap-anywhere">
+                {{ fechaYHora(envio.fecha) }} ·
+                {{ envio.externo ? 'Marcado como enviado por fuera' : 'Enviado' }}
+                @if (envio.correo) {
+                  a {{ envio.correo }}
+                }
+                <span class="block text-on-surface-variant">{{
+                  envio.pdf ? envio.pdf + (envio.actual ? ' (Actual)' : ' (Anterior)') : 'Sin PDF'
+                }}</span>
+              </p>
+              @if (envio.quitable) {
+                <button
+                  type="button"
+                  class="boton shrink-0"
+                  [disabled]="enCurso() !== null"
+                  [attr.aria-label]="
+                    'Quitar marca de envío' + (envio.correo ? ' a ' + envio.correo : '')
+                  "
+                  (click)="marcarExterno(envio.correo, false)"
+                >
+                  Quitar marca
+                </button>
+              }
+            </li>
+          }
+        </ul>
+      }
+
+      <label
+        class="mt-4 flex w-fit cursor-pointer items-center gap-2 border-t border-outline-variant pt-3"
+      >
+        <input
+          #constancia
+          type="checkbox"
+          class="size-5 shrink-0 accent-primary"
+          [checked]="actual.constanciaRecibida"
+          [disabled]="enCurso() !== null"
+          (change)="marcarConstancia(constancia.checked)"
+        />
+        El cliente mandó la constancia de pago. Es solo una marca: no registra el cobro.
+      </label>
+    </div>
+  }
+</section>
+
+@if (aCorregir(); as correo) {
+  <app-corregir-correo-dialogo
+    [correo]="correo"
+    [corregir]="corregirCorreo"
+    (guardado)="corregido()"
+    (cerrado)="aCorregir.set(null)"
+  />
+}

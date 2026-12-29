@@ -1,0 +1,106 @@
+<h1 class="text-[1.75rem]/[2.125rem] font-bold tracking-tight">Cuenta de correo</h1>
+<p class="mt-1 max-w-2xl">
+  Es la cuenta de Gmail desde la que se envían los comprobantes. La configura el responsable
+  técnico, una sola vez en cada PC.
+</p>
+
+<div role="status">
+  @if (aviso()) {
+    <p class="mt-4 rounded-sm bg-success-container px-4 py-3 text-on-success-container">
+      {{ aviso() }}
+    </p>
+  }
+</div>
+
+@if (actual.error()) {
+  <div role="alert" class="mensaje-error mt-4 flex items-center justify-between gap-4">
+    <p>{{ errorDeCarga() }}</p>
+    <button type="button" class="boton shrink-0" (click)="actual.reload()">
+      Volver a intentar
+    </button>
+  </div>
+} @else if (!actual.hasValue()) {
+  <p role="status" class="mt-6">Cargando la cuenta…</p>
+} @else {
+  @if (actual.value().cuenta; as cuenta) {
+    <div class="mt-6 flex flex-wrap items-center gap-4">
+      <p class="wrap-anywhere">
+        Se envía desde <span class="font-semibold">{{ cuenta }}</span>
+      </p>
+      <button type="button" class="boton text-error" (click)="confirmarDesvinculacion(cuenta)">
+        Desvincular cuenta
+      </button>
+    </div>
+  } @else {
+    <p class="mt-6">Todavía no hay ninguna cuenta configurada.</p>
+  }
+
+  <form [formRoot]="formulario" class="mt-4 grid max-w-lg gap-4">
+    @let cuenta = formulario.cuenta();
+    @let clave = formulario.clave();
+    @let errorCuenta = cuenta.touched() ? cuenta.errors()[0]?.message : undefined;
+    @let errorClave = clave.touched() ? clave.errors()[0]?.message : undefined;
+    <div>
+      <label for="cuenta" class="font-semibold">Cuenta de Gmail</label>
+      <input
+        id="cuenta"
+        inputmode="email"
+        class="campo mt-1"
+        autocomplete="off"
+        [formField]="formulario.cuenta"
+        [attr.aria-invalid]="!!errorCuenta"
+        [attr.aria-describedby]="errorCuenta ? 'error-cuenta' : null"
+      />
+      @if (errorCuenta) {
+        <p id="error-cuenta" role="alert" class="mt-1 text-error">{{ errorCuenta }}</p>
+      }
+    </div>
+    <div>
+      <label for="clave" class="font-semibold">Contraseña de aplicación</label>
+      <input
+        id="clave"
+        type="password"
+        class="campo mt-1"
+        autocomplete="new-password"
+        [formField]="formulario.clave"
+        [attr.aria-invalid]="!!errorClave"
+        [attr.aria-describedby]="errorClave ? 'ayuda-clave error-clave' : 'ayuda-clave'"
+      />
+      <p id="ayuda-clave" class="mt-1 text-on-surface-variant">
+        No es la clave de Gmail. Son 16 letras que se crean en
+        <a
+          href="https://myaccount.google.com/apppasswords"
+          target="_blank"
+          rel="noopener"
+          class="font-semibold text-primary underline"
+          >myaccount.google.com/apppasswords</a
+        >, con la verificación en dos pasos activada. Se guarda cifrada y no se vuelve a mostrar.
+      </p>
+      @if (errorClave) {
+        <p id="error-clave" role="alert" class="mt-1 text-error">{{ errorClave }}</p>
+      }
+    </div>
+    @if (error()) {
+      <p role="alert" class="mensaje-error">{{ error() }}</p>
+    }
+    <div>
+      <button type="submit" class="boton boton-primario" [disabled]="formulario().submitting()">
+        {{ formulario().submitting() ? 'Comprobando con Google…' : 'Comprobar y guardar' }}
+      </button>
+    </div>
+  </form>
+}
+
+@if (aDesvincular(); as cuenta) {
+  <app-confirmar-eliminacion
+    [nombre]="cuenta"
+    verbo="Desvincular"
+    boton="Desvincular cuenta"
+    [eliminar]="desvincular"
+    (eliminada)="desvinculada()"
+    (cerrada)="aDesvincular.set(null)"
+  >
+    Se borran de esta PC la cuenta y su clave, y no vas a poder enviar comprobantes hasta configurar
+    otra. No se pierden los PDF ni el historial de envíos.
+  </app-confirmar-eliminacion>
+}

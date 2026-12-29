@@ -85,6 +85,10 @@ export interface Comprobante {
   excedente: string | null;
   /** Lo que se le aplicó de cada pago y sus retenciones. */
   pagos: { medio: string; fecha: string; importe: string }[];
+  /** Nombre del actual. Falta si no tiene. */
+  pdf: string | null;
+  /** El PDF ya se envió por correo, o se marcó como enviado por fuera. */
+  enviado: boolean;
 }
 
 /** Lo que debe una empresa al cierre de un día. El anticipo no se descuenta del saldo. */
@@ -130,6 +134,8 @@ export function comprobanteDelTrabajo({
     fechaDePago: null,
     excedente: null,
     pagos: [],
+    pdf: null,
+    enviado: false,
   };
 }
 
@@ -151,7 +157,7 @@ export function sePuedeCobrar({ estado, faltantes }: Comprobante): boolean {
 }
 
 /** Por ejemplo, «Factura 6261». */
-export function titulo({ tipo, nro }: Comprobante): string {
+export function titulo({ tipo, nro }: Pick<Comprobante, 'tipo' | 'nro'>): string {
   return `${tipo === 'FACTURA' ? 'Factura' : 'Recibo'} ${nro ?? 'sin número'}`;
 }
 

@@ -115,8 +115,11 @@ La factura y el recibo de un servicio tienen historiales de honorarios separados
 
 El envío desde el sistema requiere comprobante completo y PDF. Se seleccionan inicialmente todos los correos del establecimiento y se pueden deseleccionar. En un reintento se seleccionan solo los fallidos. El motivo conocido aparece junto a la dirección. Se puede corregir el contacto desde el aviso y actualizar los pendientes del mismo establecimiento. El estado pasa a «Enviado» al resolverse el último destinatario seleccionado.
 
+- El correo lleva el asunto «Factura de servicios» o «Recibo de servicios», un texto fijo que pide confirmar la recepción y avisar cuando esté disponible el pago, y la imagen de la firma.
 - Un envío externo puede marcarse aunque falten datos locales, PDF o direcciones. Se registra la fecha y hora de la marca. Si había fallos concretos, se resuelven por dirección. Un cierre manual se puede reabrir.
 - Reemplazar el PDF deja la nueva versión pendiente para todos los contactos actuales. Si se elige solo uno y tiene éxito, queda enviada. También puede marcarse el envío externo.
+- Se pueden cargar varios PDF juntos. Cada uno se adjunta al comprobante cuyo tipo, número y CUIT figuran en su texto, sin reemplazar un PDF anterior. Los que no se pueden asociar se muestran con el motivo, para indicar a mano de qué comprobante son.
+- Se pueden enviar juntos todos los comprobantes completos, con PDF y pendientes de envío. Antes se muestran con sus destinatarios y se puede quitar cualquiera. Cada comprobante va en su propio correo, con las mismas reglas del envío individual.
 - El historial distingue destinatarios exitosos y cierres manuales. Muestra fecha y hora, dirección utilizada cuando corresponda, nombre del archivo y marca «Anterior» o «Actual». Solo se abre la versión actual. No se exige mostrar los intentos fallidos ya resueltos.
 - Reasignar a SUR un comprobante enviado a NORTE lo devuelve a «Pendiente de envío» para los contactos de SUR. El historial conserva las direcciones que recibieron el envío anterior.
 

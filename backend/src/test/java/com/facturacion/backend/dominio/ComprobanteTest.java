@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,6 +19,8 @@ class ComprobanteTest {
 	private static final LocalDate MARZO_31 = LocalDate.of(2026, 3, 31);
 	private static final LocalDate ABRIL_2 = LocalDate.of(2026, 4, 2);
 	private static final LocalDate ABRIL_5 = LocalDate.of(2026, 4, 5);
+
+	private static final LocalDateTime AHORA = ABRIL_5.atTime(10, 0);
 
 	private final Empresa empresa = new Empresa("Norte");
 	private final Factura factura = new Factura();
@@ -276,5 +279,66 @@ class ComprobanteTest {
 			LocalDate hoy) {
 		comprobante.modificar(empresa, nro, emision, "Limpieza", sinIva == null ? null : new BigDecimal(sinIva),
 				total == null ? null : new BigDecimal(total), hoy);
+	}
+
+	@Test
+	void quedaPendienteHastaResolverCadaDireccionQueFallo() { // RN-125 a RN-129
+		prepararEnvio("a@ejemplo.com", "b@ejemplo.com");
+		assertEquals(List.of("a@ejemplo.com", "b@ejemplo.com"), factura.destinatariosPropuestos(empresa));
+		enviar("a@ejemplo.com", null);
+		enviar("b@ejemplo.com", "Rechazada");
+		assertFalse(factura.estaEnviado());
+		assertEquals(List.of("b@ejemplo.com"), factura.destinatariosPropuestos(empresa));
+
+		enviar("a@ejemplo.com", null);
+		assertFalse(factura.estaEnviado());
+
+		assertFalse(factura.corregirCorreo("a@ejemplo.com", "otra@ejemplo.com"));
+		assertTrue(factura.corregirCorreo("b@ejemplo.com", "c@ejemplo.com"));
+		empresa.setEmails(List.of("a@ejemplo.com", "c@ejemplo.com"));
+		assertEquals(List.of("c@ejemplo.com"), factura.destinatariosPropuestos(empresa));
+		enviar("c@ejemplo.com", null);
+		assertTrue(factura.estaEnviado());
+		assertThrows(ReglaDeNegocioException.class, () -> factura.verificarEnvio(empresa, List.of("a@ejemplo.com")));
+	}
+
+	@Test
+	void reemplazarElPdfOCambiarDeEmpresaLoDejaPendiente() { // RF-013
+		prepararEnvio("a@ejemplo.com");
+		enviar("a@ejemplo.com", null);
+		factura.adjuntarPdf("corregida.pdf", AHORA);
+		assertFalse(factura.estaEnviado());
+		assertEquals(List.of("a@ejemplo.com"), factura.destinatariosPropuestos(empresa));
+
+		enviar("a@ejemplo.com", null);
+		assertTrue(factura.estaEnviado());
+		factura.reabrirEnvio(AHORA);
+		assertFalse(factura.estaEnviado());
+		assertEquals(2, factura.getEnviosPDF().stream().filter(EnvioPDF::isFueEnviado).count());
+	}
+
+	@Test
+	void laMarcaExternaSePuedeQuitar() { // RN-143 y RF-013
+		factura.marcarEnvioExterno(null, AHORA);
+		assertTrue(factura.estaEnviado());
+		factura.quitarEnvioExterno(null);
+		assertFalse(factura.estaEnviado());
+
+		prepararEnvio("a@ejemplo.com");
+		enviar("a@ejemplo.com", "Rechazada");
+		assertThrows(ReglaDeNegocioException.class, () -> factura.marcarEnvioExterno(null, AHORA));
+		factura.marcarEnvioExterno("a@ejemplo.com", AHORA);
+		assertTrue(factura.estaEnviado());
+		factura.quitarEnvioExterno("a@ejemplo.com");
+		assertEquals(List.of("a@ejemplo.com"), List.copyOf(factura.correosFallidos().keySet()));
+	}
+
+	private void prepararEnvio(String... correos) {
+		empresa.setEmails(List.of(correos));
+		factura.adjuntarPdf("factura.pdf", AHORA);
+	}
+
+	private void enviar(String correo, String motivoFallo) {
+		factura.registrarEnvio(factura.pdfActual().orElseThrow(), correo, motivoFallo, AHORA);
 	}
 }

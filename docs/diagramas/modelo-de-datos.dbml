@@ -170,7 +170,7 @@ Table envio_pdf {
   id integer [pk, increment]
   comprobante_id integer [not null, ref: > comprobante.id]
   archivo_pdf_id integer [ref: > archivo_pdf.id, note: 'Nulo si fue externo y sin PDF (RF-013)']
-  email text [note: 'Nulo si fue externo y sin dirección']
+  email text [note: 'Nulo si fue externo y sin dirección, o si no se envió: marca que cambió la empresa y el envío vuelve a quedar pendiente (RF-013)']
   fue_enviado integer [not null]
   es_externo integer [not null, default: 0]
   fecha_envio text [not null, note: 'Fecha y hora']

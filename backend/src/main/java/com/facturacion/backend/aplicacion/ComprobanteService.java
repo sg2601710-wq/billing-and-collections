@@ -14,11 +14,13 @@ import com.facturacion.backend.puertos.in.GestionarComprobantes;
 import com.facturacion.backend.puertos.in.GestionarEmpresas;
 import com.facturacion.backend.puertos.in.GestionarServicios;
 import com.facturacion.backend.puertos.in.NoEncontradoException;
+import com.facturacion.backend.puertos.out.AlmacenDePdf;
 import com.facturacion.backend.puertos.out.ComprobanteRepository;
 import com.facturacion.backend.puertos.out.PagoRepository;
 import com.facturacion.backend.puertos.out.ServicioRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -41,6 +43,7 @@ class ComprobanteService implements GestionarComprobantes {
 	private final ComprobanteRepository comprobantes;
 	private final ServicioRepository repositorioDeServicios;
 	private final PagoRepository pagos;
+	private final AlmacenDePdf archivos;
 
 	@Override
 	@Transactional(readOnly = true)
@@ -147,7 +150,7 @@ class ComprobanteService implements GestionarComprobantes {
 	public Registrado modificar(Long empresaId, Long servicioId, Long id, Datos datos) {
 		Empresa empresa = empresas.buscar(empresaId);
 		Servicio servicio = servicios.buscar(empresaId, servicioId);
-		Comprobante comprobante = buscar(servicioId, id);
+		Comprobante comprobante = buscarDelServicio(servicioId, id);
 		// Antes de cargar los datos, porque los pagos lo identifican por el número que tenía.
 		List<Aplicado> aplicados = porComprobante(pagos.listarPorComprobante(id))
 				.getOrDefault(comprobante.identificacion(), List.of());
@@ -184,7 +187,7 @@ class ComprobanteService implements GestionarComprobantes {
 	@Override
 	public void eliminar(Long empresaId, Long servicioId, Long id) {
 		servicios.buscar(empresaId, servicioId);
-		Comprobante comprobante = buscar(servicioId, id);
+		Comprobante comprobante = buscarDelServicio(servicioId, id);
 		pagos.listarPorComprobante(id).forEach((pagoId, pago) -> {
 			if (pago instanceof Efectivo && pago.esExclusivoDe(comprobante)) {
 				pagos.eliminar(pagoId);
@@ -193,12 +196,13 @@ class ComprobanteService implements GestionarComprobantes {
 				pagos.actualizar(pagoId, pago);
 			}
 		});
+		comprobantes.idsDePdf(id).forEach(archivos::eliminar);
 		comprobantes.eliminar(id);
 	}
 
 	@Override
 	public void reasignar(Long empresaId, Long id, Long empresaDestinoId, Long servicioDestinoId, boolean confirmada) {
-		Registrado registrado = buscarRegistrado(empresaId, id);
+		Registrado registrado = buscar(empresaId, id);
 		Comprobante comprobante = registrado.comprobante();
 		Empresa destino = empresas.buscar(empresaDestinoId);
 		boolean eventual = comprobante.getPeriodo() == null;
@@ -213,6 +217,9 @@ class ComprobanteService implements GestionarComprobantes {
 			servicios.buscar(empresaDestinoId, servicioDestinoId).verificarQueRecibe(comprobante, confirmada);
 		}
 		comprobante.reasignar(destino, LocalDate.now());
+		if (!empresaDestinoId.equals(empresaId)) {
+			comprobante.reabrirEnvio(LocalDateTime.now());
+		}
 		comprobantes.reasignar(id, eventual ? registrado.servicioId() : servicioDestinoId, comprobante);
 		suyos.forEach((pagoId, pago) -> {
 			if (pago.esExclusivoDe(comprobante)) {
@@ -313,18 +320,20 @@ class ComprobanteService implements GestionarComprobantes {
 	}
 
 	private void cambiar(Long empresaId, Long id, Consumer<Registrado> cambio) {
-		Registrado registrado = buscarRegistrado(empresaId, id);
+		Registrado registrado = buscar(empresaId, id);
 		cambio.accept(registrado);
 		comprobantes.actualizar(id, registrado.comprobante());
 	}
 
-	private Registrado buscarRegistrado(Long empresaId, Long id) {
+	@Override
+	@Transactional(readOnly = true)
+	public Registrado buscar(Long empresaId, Long id) {
 		return listar(empresaId).stream().filter(otro -> otro.id().equals(id)).findFirst()
 				.orElseThrow(() -> new NoEncontradoException(
 						"El comprobante no existe o fue eliminado. Actualizá el listado."));
 	}
 
-	private Comprobante buscar(Long servicioId, Long id) {
+	private Comprobante buscarDelServicio(Long servicioId, Long id) {
 		Comprobante comprobante = comprobantes.listar(servicioId).get(id);
 		if (comprobante == null) {
 			throw new NoEncontradoException("El comprobante no existe o fue eliminado. Actualizá el listado.");

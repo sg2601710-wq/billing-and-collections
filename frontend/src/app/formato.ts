@@ -48,6 +48,12 @@ export function fechaCorta(iso: string): string {
   return iso.split('-').reverse().join('/');
 }
 
+/** «2026-05-01T09:30:15» → «01/05/2026 09:30». */
+export function fechaYHora(iso: string): string {
+  const [fecha, hora] = iso.split('T');
+  return `${fechaCorta(fecha)} ${hora.slice(0, 5)}`;
+}
+
 /** «2026-05» → «mayo de 2026». */
 export function mes(periodo: string): string {
   return new Date(`${periodo}-01T00:00`).toLocaleDateString('es-AR', {

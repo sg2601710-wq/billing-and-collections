@@ -1,6 +1,7 @@
 package com.facturacion.backend.adaptadores.in.web;
 
 import com.facturacion.backend.dominio.Acreditacion;
+import com.facturacion.backend.dominio.ArchivoPDF;
 import com.facturacion.backend.dominio.Cheque;
 import com.facturacion.backend.dominio.Comprobante;
 import com.facturacion.backend.dominio.EstadoComprobante;
@@ -24,13 +25,15 @@ import java.util.List;
  * @param diasVencido falta si no está vencido
  * @param fechaDePago la del pago que lo canceló; falta si no está pagado
  * @param excedente lo cobrado por encima del total; falta si no hay
+ * @param pdf nombre del actual; falta si no tiene
  * @param faltantes datos que faltan para completarlo; vacío si está completo
  */
 record ComprobanteResponse(Long id, Long empresaId, String empresa, String cuit, Long servicioId, String servicio,
 		TipoComprobante tipo, YearMonth periodo, String nro, LocalDate fechaEmision, String descripcion,
 		String montoSinIva, String montoTotal, String observacion, boolean sumaDeuda,
 		List<String> faltantes, String saldo, EstadoComprobante estado, LocalDate vencimiento,
-		Long diasVencido, LocalDate fechaDePago, String excedente, List<PagoAplicado> pagos) {
+		Long diasVencido, LocalDate fechaDePago, String excedente, List<PagoAplicado> pagos, String pdf,
+		boolean enviado) {
 
 	record PagoAplicado(String medio, LocalDate fecha, String importe) {
 	}
@@ -60,7 +63,8 @@ record ComprobanteResponse(Long id, Long empresaId, String empresa, String cuit,
 				estado == EstadoComprobante.PAGADO ? registrado.fechaDelUltimoPago(cierre).orElse(null) : null,
 				estado == null || comprobante.excedenteDeCobros(cobros).signum() == 0 ? null
 						: HonorariosResponse.texto(comprobante.excedenteDeCobros(cobros)),
-				pagos(registrado, cierre));
+				pagos(registrado, cierre), comprobante.pdfActual().map(ArchivoPDF::getNombre).orElse(null),
+				comprobante.estaEnviado());
 	}
 
 	private static List<PagoAplicado> pagos(Registrado registrado, LocalDate cierre) {

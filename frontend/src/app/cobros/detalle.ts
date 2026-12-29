@@ -3,6 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { ReasignarDialogo } from '../comprobantes/reasignar-dialogo';
 import { ConfirmarEliminacion } from '../confirmar-eliminacion';
 import { sePuedeCobrar, titulo } from '../comprobantes/comprobantes-api';
+import { PdfYCorreo } from '../comprobantes/pdf-y-correo';
 import { aCentavos, fechaCorta, importe, mes } from '../formato';
 import { mensajeDeError } from '../mensaje-de-error';
 import { AnticiposDialogo } from './anticipos-dialogo';
@@ -18,6 +19,7 @@ import { ImporteDialogo, PedidoDeImporte } from './importe-dialogo';
     CobroDialogo,
     ConfirmarEliminacion,
     ImporteDialogo,
+    PdfYCorreo,
     ReasignarDialogo,
     RouterLink,
   ],

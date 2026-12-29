@@ -6,13 +6,28 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate
-
+  mail:
+    # La cuenta y su clave no van acá: se cargan desde la pantalla «Cuenta de correo» (RNF-11)
+    host: smtp.gmail.com
+    port: 587
+    properties:
+      mail.smtp:
+        auth: true
+        starttls:
+          enable: true
+          required: true
+        # En milisegundos. Sin esto, un corte de internet dejaría el envío esperando para siempre
+        connectiontimeout: 15000
+        timeout: 30000
+        writetimeout: 60000
 
 facturacion:
   # Se puede cambiar con la variable de entorno FACTURACION_CARPETA_DATOS
   carpeta-datos: ${LOCALAPPDATA:${user.home}}/SistemaFacturacion
   # Windows define OneDrive con la carpeta de la cuenta. Se puede cambiar con FACTURACION_CARPETA_COPIAS
   carpeta-copias: ${OneDrive:}
+  # El que ven los clientes en los correos
+  nombre-remitente: ESTUDIO EJEMPLO
 
 logging:
   file:

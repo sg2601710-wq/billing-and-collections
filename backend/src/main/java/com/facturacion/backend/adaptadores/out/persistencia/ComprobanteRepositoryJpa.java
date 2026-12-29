@@ -63,6 +63,11 @@ class ComprobanteRepositoryJpa implements ComprobanteRepository {
 	}
 
 	@Override
+	public List<Long> idsDePdf(Long id) {
+		return comprobantes.findById(id).orElseThrow().getArchivosPDF().stream().map(ArchivoPDFEntity::getId).toList();
+	}
+
+	@Override
 	public void eliminar(Long id) {
 		comprobantes.deleteById(id);
 	}

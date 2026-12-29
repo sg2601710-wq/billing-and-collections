@@ -64,6 +64,8 @@ public interface GestionarComprobantes {
 	/** Los de la empresa, por fecha de emisión. */
 	List<Registrado> listar(Long empresaId);
 
+	Registrado buscar(Long empresaId, Long id);
+
 	/** Con todos los comprobantes que ya sumaban deuda ese día, también los pagados (RF-015). */
 	Deuda consultarDeuda(Long empresaId, LocalDate cierre);
 

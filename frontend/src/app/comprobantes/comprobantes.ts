@@ -7,6 +7,7 @@ import { fechaCorta, importe, mes, sinTildes } from '../formato';
 import { mensajeDeError } from '../mensaje-de-error';
 import { ComprobanteDialogo } from './comprobante-dialogo';
 import { Comprobante, ComprobantesApi, sePuedeCobrar, titulo } from './comprobantes-api';
+import { urlDelPdf } from './envios-api';
 
 /** Filas que se agregan cada vez, para que la página no se vuelva lenta con años de datos. */
 const POR_TANDA = 100;
@@ -25,7 +26,7 @@ export class Comprobantes {
   protected readonly todos = computed(() => (this.listado.hasValue() ? this.listado.value() : []));
   /** Viene de la dirección de la página: incompletos, sinCobrar o todos. */
   readonly mostrar = input<string>();
-  protected readonly vista = linkedSignal(() => this.mostrar() ?? 'incompletos');
+  protected readonly vista = linkedSignal(() => this.mostrar() ?? 'todos');
   protected readonly busqueda = signal('');
   /** De la emisión o del mes facturado, uno por vez (RF-031). */
   protected readonly fechas = signal(SIN_RANGO);
@@ -73,6 +74,7 @@ export class Comprobantes {
   protected readonly titulo = titulo;
 
   protected readonly sePuedeCobrar = sePuedeCobrar;
+  protected readonly urlDelPdf = urlDelPdf;
 
   /** Distingue los que todavía no tienen número. */
   protected nombre(comprobante: Comprobante): string {

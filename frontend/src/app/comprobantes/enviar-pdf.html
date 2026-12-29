@@ -1,0 +1,188 @@
+<a routerLink="/comprobantes" class="font-semibold text-primary underline">Volver a Comprobantes</a>
+<h1 class="mt-2 text-[1.75rem]/[2.125rem] font-bold tracking-tight">Enviar varios PDF</h1>
+<p class="mt-1 max-w-2xl">
+  Son los comprobantes completos, con PDF y pendientes de envío. Revisá a quién le llega cada uno y
+  desmarcá los que no quieras mandar. Cada comprobante va en un correo aparte.
+</p>
+
+<p role="status">
+  @if (avance(); as avance) {
+    <span class="mt-4 block">Enviando {{ avance.hechos + 1 }} de {{ avance.total }}…</span>
+  } @else if (resultado()) {
+    <span class="mt-4 block rounded-sm bg-success-container px-4 py-3 text-on-success-container">{{
+      resultado()
+    }}</span>
+  }
+</p>
+
+@if (fallidos().length) {
+  <div role="alert" class="mensaje-error mt-4">
+    <p class="font-semibold">No se pudieron enviar completos:</p>
+    <ul class="mt-1 grid gap-2">
+      @for (fallido of fallidos(); track fallido.comprobante.id) {
+        <li class="wrap-anywhere">
+          <a
+            [routerLink]="[
+              '/empresas',
+              fallido.comprobante.empresaId,
+              'comprobantes',
+              fallido.comprobante.id,
+            ]"
+            class="font-semibold underline"
+            >{{ titulo(fallido.comprobante) }}, {{ fallido.comprobante.empresa }}</a
+          >
+          @for (motivo of fallido.motivos; track $index) {
+            <span class="block">{{ motivo }}</span>
+          }
+        </li>
+      }
+    </ul>
+  </div>
+}
+
+@if (listado.error()) {
+  <div role="alert" class="mensaje-error mt-4 flex items-center justify-between gap-4">
+    <p>{{ errorDeCarga() }}</p>
+    <button type="button" class="boton shrink-0" (click)="listado.reload()">
+      Volver a intentar
+    </button>
+  </div>
+} @else if (!listado.hasValue()) {
+  <p role="status" class="mt-6">Cargando los pendientes de envío…</p>
+} @else {
+  @if (listos().length) {
+    @if (faltaCuenta()) {
+      <p class="mt-4">
+        Para enviarlos, primero hay que configurar la
+        <a routerLink="/cuenta-de-correo" class="font-semibold text-primary underline"
+          >cuenta de correo</a
+        >.
+      </p>
+    }
+    <div class="mt-4 flex flex-wrap items-center gap-3">
+      <button
+        type="button"
+        class="boton boton-primario"
+        [disabled]="avance() !== null || !elegidos().size || faltaCuenta()"
+        (click)="enviar()"
+      >
+        {{
+          avance()
+            ? 'Enviando…'
+            : elegidos().size === 1
+              ? 'Enviar 1 comprobante'
+              : 'Enviar ' + elegidos().size + ' comprobantes'
+        }}
+      </button>
+      @if (avance()) {
+        <button type="button" class="boton" [disabled]="detenido()" (click)="detenido.set(true)">
+          {{ detenido() ? 'Deteniendo…' : 'Detener' }}
+        </button>
+      }
+    </div>
+
+    <div class="mt-4 rounded-sm border border-outline-variant bg-surface-lowest">
+      <table class="w-full text-left">
+        <caption class="sr-only">
+          Comprobantes pendientes de envío, del más reciente al más antiguo
+        </caption>
+        <thead class="bg-surface-low">
+          <tr class="border-b border-outline-variant">
+            <th scope="col" class="w-px px-4 py-2">
+              <input
+                #todos
+                type="checkbox"
+                class="block size-5 cursor-pointer accent-primary"
+                aria-label="Elegir todos"
+                [checked]="elegidos().size === listos().length"
+                [indeterminate]="elegidos().size > 0 && elegidos().size < listos().length"
+                [disabled]="avance() !== null"
+                (change)="elegirTodos(todos.checked)"
+              />
+            </th>
+            <th scope="col" class="px-4 py-2 font-semibold">Comprobante</th>
+            <th scope="col" class="px-4 py-2 font-semibold">Empresa y servicio</th>
+            <th scope="col" class="px-4 py-2 font-semibold">Emisión</th>
+            <th scope="col" class="px-4 py-2 font-semibold">Se envía a</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (comprobante of listos(); track comprobante.id) {
+            <tr class="border-b border-outline-variant align-top last:border-b-0">
+              <td class="px-4 py-2">
+                <input
+                  #casilla
+                  type="checkbox"
+                  class="block size-5 cursor-pointer accent-primary"
+                  [attr.aria-label]="'Enviar ' + titulo(comprobante) + ', ' + comprobante.empresa"
+                  [checked]="elegidos().has(comprobante.id)"
+                  [disabled]="avance() !== null"
+                  (change)="elegir(comprobante.id, casilla.checked)"
+                />
+              </td>
+              <th scope="row" class="px-4 py-2 font-normal wrap-anywhere">
+                <a
+                  [routerLink]="[
+                    '/empresas',
+                    comprobante.empresaId,
+                    'comprobantes',
+                    comprobante.id,
+                  ]"
+                  class="font-semibold text-primary underline"
+                  >{{ titulo(comprobante) }}</a
+                >
+                <a
+                  [href]="urlDelPdf(comprobante.empresaId, comprobante.id)"
+                  target="_blank"
+                  rel="noopener"
+                  class="block text-primary underline"
+                  >{{ comprobante.pdf }}</a
+                >
+              </th>
+              <td class="px-4 py-2 wrap-anywhere">
+                <span class="block font-semibold">{{ comprobante.empresa }}</span>
+                {{ comprobante.servicio }}
+              </td>
+              <td class="px-4 py-2 tabular-nums">{{ fechaCorta(comprobante.fechaEmision) }}</td>
+              <td class="px-4 py-2 wrap-anywhere">
+                @for (correo of comprobante.correos; track correo) {
+                  <span class="block">{{ correo }}</span>
+                }
+                @if (comprobante.fallo) {
+                  <span class="block text-error">Ya falló: {{ comprobante.fallo }}</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <p class="mt-6">
+      {{
+        sinCorreo().length
+          ? 'No hay ninguno listo para enviar.'
+          : 'No hay comprobantes pendientes de envío. Solo aparecen los completos que tienen su PDF.'
+      }}
+    </p>
+  }
+
+  @if (sinCorreo().length) {
+    <section class="mt-6" aria-labelledby="titulo-sin-correo">
+      <h2 id="titulo-sin-correo" class="text-xl font-semibold">No se pueden enviar todavía</h2>
+      <p class="mt-1">
+        La empresa no tiene correos, o hay que resolver un envío a un correo que ya no usa.
+      </p>
+      <ul class="mt-3 grid gap-2">
+        @for (comprobante of sinCorreo(); track comprobante.id) {
+          <li class="wrap-anywhere">
+            <a
+              [routerLink]="['/empresas', comprobante.empresaId, 'comprobantes', comprobante.id]"
+              class="font-semibold text-primary underline"
+              >{{ titulo(comprobante) }}</a>, {{ comprobante.empresa }}
+          </li>
+        }
+      </ul>
+    </section>
+  }
+}

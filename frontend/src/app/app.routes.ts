@@ -19,6 +19,16 @@ export const routes: Routes = [
       import('./comprobantes/generar-comprobantes').then((m) => m.GenerarComprobantes),
   },
   {
+    path: 'comprobantes/enviar',
+    title: 'Enviar varios PDF · Sistema de Facturación',
+    loadComponent: () => import('./comprobantes/enviar-pdf').then((m) => m.EnviarPdf),
+  },
+  {
+    path: 'comprobantes/cargar-pdf',
+    title: 'Cargar varios PDF · Sistema de Facturación',
+    loadComponent: () => import('./comprobantes/cargar-pdf').then((m) => m.CargarPdf),
+  },
+  {
     path: 'comprobantes',
     title: 'Comprobantes · Sistema de Facturación',
     loadComponent: () => import('./comprobantes/comprobantes').then((m) => m.Comprobantes),
@@ -57,6 +67,11 @@ export const routes: Routes = [
     path: 'bancos',
     title: 'Bancos · Sistema de Facturación',
     loadComponent: () => import('./bancos/bancos').then((m) => m.Bancos),
+  },
+  {
+    path: 'cuenta-de-correo',
+    title: 'Cuenta de correo · Sistema de Facturación',
+    loadComponent: () => import('./correo/cuenta-de-correo').then((m) => m.CuentaDeCorreo),
   },
   {
     path: 'empresas/:empresaId/servicios',

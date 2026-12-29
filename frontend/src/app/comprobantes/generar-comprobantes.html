@@ -19,7 +19,12 @@
         <a routerLink="/diferencias" class="font-semibold underline">Revisar diferencias</a>
       }
       @if (seGenero()) {
-        <a routerLink="/comprobantes" class="font-semibold underline">Completar sus datos</a>
+        <a
+          routerLink="/comprobantes"
+          [queryParams]="{ mostrar: 'incompletos' }"
+          class="font-semibold underline"
+          >Completar sus datos</a
+        >
       }
     </p>
   }
