@@ -6,7 +6,8 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Cifra con la protección de datos de Windows (DPAPI), que solo deja descifrar al mismo usuario en la misma PC (RNF-11).
- * Usa PowerShell, que viene con Windows, para no sumar una dependencia.
+ * Usa PowerShell, que viene con Windows, para no sumar una dependencia. Llama directo a .NET y no a sus comandos, porque
+ * los módulos que los traen pueden no cargar, como pasó en la máquina de GitHub.
  */
 final class CifradoDeWindows {
 
@@ -21,22 +22,23 @@ final class CifradoDeWindows {
 		if (!DISPONIBLE) {
 			return texto;
 		}
-		return ejecutar("ConvertTo-SecureString ([Console]::In.ReadLine()) -AsPlainText -Force | ConvertFrom-SecureString",
-				texto);
+		return ejecutar("[Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Protect("
+				+ "[Text.Encoding]::UTF8.GetBytes([Console]::In.ReadLine()), $null, 'CurrentUser'))", texto);
 	}
 
 	static String descifrar(String cifrado) throws IOException {
 		if (!DISPONIBLE) {
 			return cifrado;
 		}
-		return ejecutar("(New-Object System.Net.NetworkCredential('', "
-				+ "(ConvertTo-SecureString ([Console]::In.ReadLine())))).Password", cifrado);
+		return ejecutar("[Text.Encoding]::UTF8.GetString([Security.Cryptography.ProtectedData]::Unprotect("
+				+ "[Convert]::FromBase64String([Console]::In.ReadLine()), $null, 'CurrentUser'))", cifrado);
 	}
 
 	/** El texto va por la entrada y no en el comando, porque los comandos en ejecución se pueden ver desde Windows. */
-	private static String ejecutar(String comando, String entrada) throws IOException {
+	private static String ejecutar(String expresion, String entrada) throws IOException {
 		ProcessBuilder constructor = new ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
-				"$ErrorActionPreference = 'Stop'; " + comando).redirectError(ProcessBuilder.Redirect.DISCARD);
+				"$ErrorActionPreference = 'Stop'; [void][Reflection.Assembly]::LoadWithPartialName('System.Security'); "
+						+ "[Console]::Out.Write(" + expresion + ")");
 		// Si el sistema se abre desde PowerShell 7, hereda una ruta de módulos que este no puede usar.
 		constructor.environment().remove("PSModulePath");
 		Process proceso = constructor.start();
@@ -44,13 +46,15 @@ final class CifradoDeWindows {
 			escritura.write(entrada + "\r\n");
 		}
 		String salida = new String(proceso.getInputStream().readAllBytes(), StandardCharsets.US_ASCII).strip();
+		// El mensaje de error muestra el comando, que no incluye la clave.
+		String error = new String(proceso.getErrorStream().readAllBytes(), StandardCharsets.US_ASCII).strip();
 		try {
 			if (!proceso.waitFor(30, TimeUnit.SECONDS) || proceso.exitValue() != 0 || salida.isEmpty()) {
-				throw new IOException("PowerShell no pudo cifrar o descifrar la clave");
+				throw new IOException("PowerShell no pudo cifrar o descifrar la clave: " + error);
 			}
-		} catch (InterruptedException error) {
+		} catch (InterruptedException interrupcion) {
 			Thread.currentThread().interrupt();
-			throw new IOException(error);
+			throw new IOException(interrupcion);
 		}
 		return salida;
 	}
