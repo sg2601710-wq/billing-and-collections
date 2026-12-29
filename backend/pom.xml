@@ -50,7 +50,13 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-webmvc</artifactId>
 		</dependency>
-		<!-- Lee el texto de los PDF, para reconocer de qué comprobante son -->
+		<!-- Crea los archivos de Excel -->
+		<dependency>
+			<groupId>org.dhatim</groupId>
+			<artifactId>fastexcel</artifactId>
+			<version>0.20.4</version>
+		</dependency>
+		<!-- Lee el texto de los PDF, para reconocer de qué comprobante son, y crea los reportes -->
 		<dependency>
 			<groupId>org.apache.pdfbox</groupId>
 			<artifactId>pdfbox</artifactId>

@@ -87,12 +87,30 @@ class ComprobanteService implements GestionarComprobantes {
 	@Override
 	@Transactional(readOnly = true)
 	public Deuda consultarDeuda(Long empresaId, LocalDate cierre) {
-		if (cierre.isAfter(LocalDate.now())) {
-			throw new ReglaDeNegocioException("Elegí la fecha de hoy o una anterior.");
-		}
+		verificarCierre(cierre);
 		Empresa empresa = empresas.buscar(empresaId);
 		Map<Long, Pago> suyos = pagos.listarPorDeudora(empresaId);
 		return deuda(empresaId, empresa, registrados(empresaId, empresa, suyos), suyos.values(), cierre);
+	}
+
+	private static void verificarCierre(LocalDate cierre) {
+		if (cierre.isAfter(LocalDate.now())) {
+			throw new ReglaDeNegocioException("Elegí la fecha de hoy o una anterior.");
+		}
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<Deuda> listarDeudas(LocalDate cierre) {
+		verificarCierre(cierre);
+		Map<Long, Empresa> todas = empresas.listar();
+		Map<Long, Pago> pagosDeTodas = pagos.listar();
+		Map<Long, List<Registrado>> porEmpresa = registrados(todas, pagosDeTodas).stream()
+				.collect(Collectors.groupingBy(Registrado::empresaId));
+		return todas.entrySet().stream().filter(empresa -> porEmpresa.containsKey(empresa.getKey()))
+				.map(empresa -> deuda(empresa.getKey(), empresa.getValue(), porEmpresa.get(empresa.getKey()),
+						pagosDeTodas.values(), cierre))
+				.filter(deuda -> deuda.saldo().signum() > 0).toList();
 	}
 
 	@Override

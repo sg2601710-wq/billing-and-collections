@@ -1,6 +1,6 @@
 # Sistema de Facturación · Requerimientos funcionales
 
-**Estado:** borrador para revisión. La entrevista inicial definió 32 requerimientos. RF-033 y RF-034 se agregaron después. RF-034 tiene detalles por definir. Las referencias RN remiten a las [reglas de negocio](reglas-de-negocio.md). Las decisiones pendientes y las diferencias respecto de esas reglas se detallan al final.
+**Estado:** borrador para revisión. La entrevista inicial definió 32 requerimientos. RF-033 y RF-034 se agregaron después. Las referencias RN remiten a las [reglas de negocio](reglas-de-negocio.md). Las decisiones pendientes y las diferencias respecto de esas reglas se detallan al final.
 
 ## Actores y alcance
 
@@ -282,9 +282,12 @@ La persona usuaria puede generar un archivo de Excel con las facturas y los reci
 
 **Reglas:** RN-012, RN-017, RN-052, RN-064, RN-099, RN-102 y RN-155 a RN-158.
 
-### RF-034 · Generar reportes y estadísticas de empresas
+### RF-034 · Generar reportes de deuda de las empresas
 
-La persona usuaria puede generar reportes y estadísticas de las empresas.
+La persona usuaria puede generar un reporte de lo que deben las empresas al cierre de un día, de una empresa o de todas las que tienen deuda. Muestra cada factura y recibo con saldo pendiente y su detalle: número, emisión, vencimiento, descripción, importes, cobros, retenciones y saldo. El anticipo disponible se informa aparte, sin descontarlo.
+
+- En Excel hay una hoja «Resumen» con el total de cada empresa y una hoja por empresa, con el formato de la cuenta corriente que usaba la persona usuaria: cada comprobante, debajo sus cobros y el saldo acumulado.
+- En PDF cada empresa empieza en una página nueva y lleva la firma, para poder enviárselo.
 
 **Reglas:** sin regla de negocio asociada por el momento.
 
@@ -295,7 +298,6 @@ La persona usuaria puede generar reportes y estadísticas de las empresas.
 | Pendiente por decisión expresa | RF-023 · Excedente de retención | Validar si puede usarse en otro comprobante. Hasta entonces ningún criterio exige convertirlo en anticipo. Corregir una asignación equivocada sí está confirmado. |
 | Cobertura parcial | RF-019 · RN-058 | La regla distingue el anticipo aún disponible del ya aplicado a otra factura. Se confirmó restituir la deuda una sola vez. Falta ratificar si la restitución del anticipo ya aplicado exige intervención manual. |
 | Flujo sin validación funcional específica | RF-016 · RN-170 a RN-173 | Se confirmó eliminar transferencias y excluir las canceladas del bloqueo de duplicados. Falta validar el flujo específico para marcar una reversión bancaria como cancelación y conservar esa condición. |
-| Detalles por definir | RF-034 · Reportes y estadísticas | Definir qué indicadores se muestran (por ejemplo, facturado por mes, cobrado, deuda o demora promedio de pago), para qué período, y si se ven en pantalla, se descargan o ambas cosas. |
 
 **Reglas sin correspondencia temática:** ninguna de las RN-001 a RN-179. La referencia a una regla no implica ratificación de todo su texto. El aviso de días de atraso (RN-065), el plazo de 20 días para cheques (RN-033), la excepción al aviso por corregir un ajuste (RN-043) y la espera de una orden (RN-105 a RN-107) provienen de la especificación de reglas.
 

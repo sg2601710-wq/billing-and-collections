@@ -29,7 +29,8 @@ public interface GestionarComprobantes {
 					.map(Retencion::getFecha).filter(fecha -> !fecha.isAfter(cierre))).max(Comparator.naturalOrder());
 		}
 
-		private Stream<Aplicado> aplicados(LocalDate cierre) {
+		/** Los pagos que reducían la deuda al cierre de ese día. */
+		public Stream<Aplicado> aplicados(LocalDate cierre) {
 			return pagos.stream().filter(aplicado -> aplicado.pago().estaVigente(cierre)
 					&& !aplicado.acreditacion().getFecha().isAfter(cierre));
 		}
@@ -68,6 +69,9 @@ public interface GestionarComprobantes {
 
 	/** Con todos los comprobantes que ya sumaban deuda ese día, también los pagados (RF-015). */
 	Deuda consultarDeuda(Long empresaId, LocalDate cierre);
+
+	/** De las empresas que debían algo al cierre de ese día (RF-034). */
+	List<Deuda> listarDeudas(LocalDate cierre);
 
 	/** De las empresas que hoy tienen deuda vencida, solo con los comprobantes vencidos (RF-025). */
 	List<Deuda> listarVencidas();

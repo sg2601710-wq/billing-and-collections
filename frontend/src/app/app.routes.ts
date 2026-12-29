@@ -69,6 +69,11 @@ export const routes: Routes = [
     loadComponent: () => import('./bancos/bancos').then((m) => m.Bancos),
   },
   {
+    path: 'reportes',
+    title: 'Reportes · Sistema de Facturación',
+    loadComponent: () => import('./reportes/reportes').then((m) => m.Reportes),
+  },
+  {
     path: 'cuenta-de-correo',
     title: 'Cuenta de correo · Sistema de Facturación',
     loadComponent: () => import('./correo/cuenta-de-correo').then((m) => m.CuentaDeCorreo),

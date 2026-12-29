@@ -1,0 +1,131 @@
+<h1 class="text-[1.75rem]/[2.125rem] font-bold tracking-tight">Reportes</h1>
+
+<section
+  class="mt-6 rounded-sm border border-outline-variant bg-surface-lowest px-4 py-4"
+  aria-labelledby="titulo-deudas"
+>
+  <h2 id="titulo-deudas" class="text-xl font-semibold">Deuda de las empresas</h2>
+  <p class="mt-1 max-w-2xl">
+    Las facturas y los recibos que deben, con sus cobros y el saldo de cada uno. El PDF sirve para
+    enviárselo a la empresa: elegila antes, para que salga solo la suya.
+  </p>
+  <div class="mt-4 flex flex-wrap items-end gap-4">
+    <div class="w-full max-w-md">
+      <label for="empresa" class="font-semibold">Empresa</label>
+      <select
+        #empresa
+        id="empresa"
+        class="campo mt-1 block"
+        (change)="empresaId.set(empresa.value)"
+      >
+        <option value="">Todas las que deben</option>
+        @for (opcion of empresas.hasValue() ? empresas.value() : []; track opcion.id) {
+          <option [value]="opcion.id">
+            {{ opcion.nombre }}{{ opcion.cuit ? ' (' + opcion.cuit + ')' : '' }}
+          </option>
+        }
+      </select>
+    </div>
+    <div>
+      <label for="cierre" class="font-semibold">Al cierre del día</label>
+      <input
+        #dia
+        id="cierre"
+        type="date"
+        class="campo mt-1 block"
+        [max]="hoy"
+        [value]="cierre()"
+        (change)="cierre.set(dia.value)"
+      />
+    </div>
+  </div>
+  @if (errorDeDeudas()) {
+    <p role="alert" class="mensaje-error mt-4">{{ errorDeDeudas() }}</p>
+  }
+  <div class="mt-4 flex flex-wrap gap-3">
+    <button
+      type="button"
+      class="boton boton-primario"
+      [disabled]="!cierre() || descargando() !== null"
+      (click)="descargarDeudas('xlsx')"
+    >
+      {{ descargando() === 'deudas.xlsx' ? 'Generando…' : 'Descargar Excel' }}
+    </button>
+    <button
+      type="button"
+      class="boton"
+      [disabled]="!cierre() || descargando() !== null"
+      (click)="descargarDeudas('pdf')"
+    >
+      {{ descargando() === 'deudas.pdf' ? 'Generando…' : 'Descargar PDF' }}
+    </button>
+  </div>
+</section>
+
+<section
+  class="mt-6 rounded-sm border border-outline-variant bg-surface-lowest px-4 py-4"
+  aria-labelledby="titulo-comprobantes"
+>
+  <h2 id="titulo-comprobantes" class="text-xl font-semibold">Facturas y recibos</h2>
+  <p class="mt-1 max-w-2xl">
+    Todos los comprobantes completos emitidos entre dos fechas, con lo cobrado hasta hoy.
+  </p>
+  <div class="mt-4 flex flex-wrap items-end gap-4">
+    <div>
+      <label for="desde" class="font-semibold">Emitidos desde</label>
+      <input
+        #inicio
+        id="desde"
+        type="date"
+        class="campo mt-1 block"
+        [value]="desde()"
+        (change)="desde.set(inicio.value)"
+      />
+    </div>
+    <div>
+      <label for="hasta" class="font-semibold">Hasta</label>
+      <input
+        #fin
+        id="hasta"
+        type="date"
+        class="campo mt-1 block"
+        [value]="hasta()"
+        (change)="hasta.set(fin.value)"
+      />
+    </div>
+  </div>
+  <p role="status" class="mt-4">
+    @if (cantidad.hasValue()) {
+      @let total = cantidad.value();
+      {{
+        total.completos === 0
+          ? 'No hay comprobantes completos entre esas fechas.'
+          : total.completos === 1
+            ? 'Hay 1 comprobante completo.'
+            : 'Hay ' + total.completos + ' comprobantes completos.'
+      }}
+      @if (total.incompletos) {
+        <span
+          class="mt-1 block w-fit rounded-sm bg-warning-container px-2 text-on-warning-container"
+        >
+          {{
+            total.incompletos === 1
+              ? 'Queda 1 afuera porque está sin completar.'
+              : 'Quedan ' + total.incompletos + ' afuera porque están sin completar.'
+          }}
+        </span>
+      }
+    }
+  </p>
+  @if (errorDeCantidad() || errorDeComprobantes(); as mensaje) {
+    <p role="alert" class="mensaje-error mt-4">{{ mensaje }}</p>
+  }
+  <button
+    type="button"
+    class="boton boton-primario mt-4"
+    [disabled]="!cantidad.hasValue() || !cantidad.value().completos || descargando() !== null"
+    (click)="descargarComprobantes()"
+  >
+    {{ descargando() === 'comprobantes.xlsx' ? 'Generando…' : 'Descargar Excel' }}
+  </button>
+</section>
